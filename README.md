@@ -8,7 +8,7 @@
 
 Готовый установщик для Windows 10/11 x64:
 
-**[LocalVault-1.0.0.exe](https://github.com/Shurixxs/LocalVault/releases/download/v1.0.0/LocalVault-1.0.0.exe)** — 45,5 МБ
+**[LocalVault-1.0.1.exe](https://github.com/Shurixxs/LocalVault/releases/download/v1.0.1/LocalVault-1.0.1.exe)** — 45,9 МБ
 
 - [Все релизы](https://github.com/Shurixxs/LocalVault/releases)
 - [Последняя версия](https://github.com/Shurixxs/LocalVault/releases/latest)
@@ -18,7 +18,18 @@
 не нужен — скачать его можно по ссылке выше или через раздел **Releases**
 на странице репозитория.
 
-SHA-256 установщика: `F85330EFA36DBCD28FE3D32D411BC92EF706C53E40EFE1622147C0C3BF6C6A6D`
+SHA-256 установщика: `ED7BB8A28AE7E106375FFA70385E334977619F686D31D2A7EB21312D457AAE2B`
+
+### Что нового в 1.0.1
+
+- Исправлена ошибка «Failed to launch JVM» после ввода мастер-пароля.
+  В runtime установщика 1.0.0 не был включён модуль `java.net.http`, из-за
+  чего главное окно падало с `NoClassDefFoundError` при создании `HttpClient`.
+- В runtime добавлены `java.net.http` и `jdk.crypto.ec`; HIBP-проверка
+  и HTTPS работают в установленной версии.
+- Добавлен перехват `LinkageError` с понятным сообщением вместо падения.
+- Хранилище и мастер-пароль совместимы с 1.0.0; повторно создавать базу
+  не нужно. Установите 1.0.1 поверх 1.0.0 — мастер-пароль и записи сохранятся.
 
 > Установщик не подписан сертификатом code signing, поэтому Windows
 > SmartScreen может показать предупреждение.
@@ -30,11 +41,14 @@ SHA-256 установщика: `F85330EFA36DBCD28FE3D32D411BC92EF706C53E40EFE16
 
 ### Если при запуске ошибка «Failed to launch JVM»
 
-Это ошибка launcher'а jpackage, а не скачанного установщика. Она появляется,
-если запустить `LocalVault.exe` без соседних папок `app` и `runtime` —
-например, скопировать только exe на рабочий стол. Запускайте через ярлык
+Это ошибка launcher'а jpackage. В 1.0.0 она также возникала после успешного
+входа: в runtime не хватало модуля `java.net.http`, и главное окно падало.
+В 1.0.1 это исправлено.
+
+Отдельная причина — запуск `LocalVault.exe` без соседних папок `app` и
+`runtime`, например копии exe на рабочем столе. Запускайте через ярлык
 **LocalVault** или `C:\Program Files\LocalVault\LocalVault.exe`. Если ошибка
-повторяется с ярлыка, переустановите приложение из этого релиза.
+повторяется с ярлыка в 1.0.1, переустановите приложение из этого релиза.
 
 ## Возможности
 
@@ -77,7 +91,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install_and_run.ps1
 2. Проверит Maven; если его нет, скачает Apache Maven во временный каталог
    и добавит его `bin` в `PATH` только текущей сессии.
 3. Выполнит `mvn clean package`.
-4. Запустит собранный `target\localvault-1.0.0.jar`.
+4. Запустит собранный `target\localvault-1.0.1.jar`.
 
 Для установки JDK может потребоваться подтверждение UAC: MSI ставит JDK в
 `C:\Program Files\Eclipse Adoptium` и прописывает `JAVA_HOME`/`PATH`. Если
@@ -122,7 +136,7 @@ mvn clean compile
 Его можно запускать напрямую:
 
 ```powershell
-java -jar target\localvault-1.0.0.jar
+java -jar target\localvault-1.0.1.jar
 ```
 
 База создаётся автоматически:

@@ -64,6 +64,12 @@ public class Main extends Application {
             e.printStackTrace();
             showFatalError("Непредвиденная ошибка", e.getMessage());
             Platform.exit();
+        } catch (LinkageError e) {
+            // Например, в jpackage-runtime не включён модуль java.net.http.
+            // Без этого catch launcher показывает только «Failed to launch JVM».
+            e.printStackTrace();
+            showFatalError("Не удалось загрузить компонент приложения", e.getMessage());
+            Platform.exit();
         }
     }
 

@@ -7,10 +7,10 @@
     Требования:
       - JDK 17+ с jpackage.exe;
       - WiX Toolset v3 (candle.exe и light.exe) в PATH или стандартном каталоге;
-      - собранный fat-jar target\localvault-1.0.0.jar.
+      - собранный fat-jar target\localvault-1.0.1.jar.
 
     Результат:
-      target\installer\LocalVault-1.0.0.exe
+      target\installer\LocalVault-1.0.1.exe
 
 .NOTES
     Запуск:
@@ -31,8 +31,8 @@ try {
 
 $ProjectRoot = $PSScriptRoot
 $AppName = 'LocalVault'
-$AppVersion = '1.0.0'
-$MainJar = 'localvault-1.0.0.jar'
+$AppVersion = '1.0.1'
+$MainJar = 'localvault-1.0.1.jar'
 $MainClass = 'com.example.vault.Launcher'
 
 # Фиксированный UUID нужен, чтобы будущие версии ставились поверх текущей,
@@ -138,6 +138,8 @@ Copy-Item -LiteralPath $fatJar -Destination $stagingInput
 
 # --add-modules перечисляет модули JDK, нужные fat-jar во время работы:
 # JavaFX (java.desktop), SQLite (java.sql), логирование и XML.
+# java.net.http обязателен для HIBP-проверки в MainWindow, иначе после входа
+# приложение падает с NoClassDefFoundError. jdk.crypto.ec нужен для TLS (ECDHE).
 # Все аргументы jpackage — ASCII: кириллица в путях ломает вызов из PowerShell 5.1.
 $jpackageArguments = @(
     '--type', 'exe',
@@ -154,7 +156,7 @@ $jpackageArguments = @(
     '--win-menu-group', $AppName,
     '--win-dir-chooser',
     '--win-upgrade-uuid', $UpgradeUuid,
-    '--add-modules', 'java.base,java.desktop,java.logging,java.sql,java.naming,java.xml,jdk.unsupported'
+    '--add-modules', 'java.base,java.desktop,java.logging,java.sql,java.naming,java.xml,java.net.http,jdk.crypto.ec,jdk.unsupported'
 )
 
 Write-Host 'Сборка установщика через jpackage...' -ForegroundColor Cyan
