@@ -1,0 +1,476 @@
+/* ==========================================================================
+   LocalVault — светлая тема.
+   Полный набор правил: при переключении scene.getStylesheets().clear()
+   удаляет тёмный stylesheet, поэтому здесь продублированы все компоненты.
+   ========================================================================== */
+
+.root {
+    -fx-font-family: "Hack";
+    -fx-font-size: 13px;
+    -fx-background-color: #f4f4f4;
+    -fx-focus-color: #0e639c;
+    -fx-faint-focus-color: transparent;
+    -fx-accent: #cfe4f7;
+}
+
+.label {
+    -fx-text-fill: #1f1f1f;
+}
+
+.app-root {
+    -fx-background-color: #f4f4f4;
+}
+
+/* --- Типографика ---------------------------------------------------------- */
+
+.app-name {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #2b2b2b;
+}
+
+.muted-small {
+    -fx-font-size: 11px;
+    -fx-text-fill: #6a6a6a;
+}
+
+.editor-header {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #5a5a5a;
+}
+
+.field-label {
+    -fx-font-size: 11px;
+    -fx-text-fill: #5a5a5a;
+}
+
+.placeholder-label {
+    -fx-font-size: 12px;
+    -fx-text-fill: #7a7a7a;
+}
+
+/* --- Поля ввода ----------------------------------------------------------- */
+
+.text-field,
+.password-field {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3;
+    -fx-border-color: #c8c8c8;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-text-fill: #1f1f1f;
+    -fx-prompt-text-fill: #8a8a8a;
+    -fx-highlight-fill: #cfe4f7;
+    -fx-highlight-text-fill: #102a43;
+    -fx-padding: 7 10 7 10;
+}
+
+.text-field:hover,
+.password-field:hover {
+    -fx-border-color: #a8a8a8;
+}
+
+.text-field:focused,
+.password-field:focused {
+    -fx-border-color: #0e639c;
+}
+
+/* --- Поиск ---------------------------------------------------------------- */
+
+.search-box {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3;
+    -fx-border-color: #c8c8c8;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+}
+
+.search-box-focused {
+    -fx-border-color: #0e639c;
+}
+
+.search-field,
+.search-field:hover,
+.search-field:focused {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 7 10 7 32;
+}
+
+/* --- Кнопки --------------------------------------------------------------- */
+
+.button {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3;
+    -fx-border-color: #c8c8c8;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-text-fill: #2b2b2b;
+    -fx-padding: 7 14 7 14;
+    -fx-cursor: hand;
+}
+
+.button:hover {
+    -fx-background-color: #eef2f6;
+}
+
+.button:pressed {
+    -fx-background-color: #e2e8ee;
+}
+
+.button:focused {
+    -fx-border-color: #0e639c;
+}
+
+.button:disabled {
+    -fx-opacity: 0.45;
+}
+
+.primary-button {
+    -fx-background-color: #0e639c;
+    -fx-border-color: #0e639c;
+    -fx-text-fill: #ffffff;
+}
+
+.primary-button:hover {
+    -fx-background-color: #1177bb;
+    -fx-border-color: #1177bb;
+}
+
+.primary-button:pressed {
+    -fx-background-color: #0b5384;
+    -fx-border-color: #0b5384;
+}
+
+.danger-button {
+    -fx-background-color: transparent;
+    -fx-border-color: #c9a0a0;
+    -fx-text-fill: #b3261e;
+}
+
+.danger-button:hover {
+    -fx-background-color: #fbeaea;
+    -fx-border-color: #b3261e;
+}
+
+.icon-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 7 8 7 8;
+    -fx-background-radius: 3;
+    -fx-border-radius: 3;
+}
+
+.icon-button:hover {
+    -fx-background-color: #e6ebf0;
+    -fx-border-color: transparent;
+}
+
+.icon-button:pressed {
+    -fx-background-color: #dce3e9;
+}
+
+.icon-button:focused {
+    -fx-border-color: #0e639c;
+}
+
+/* --- Векторные иконки (stroke, без эмодзи) -------------------------------- */
+
+.icon {
+    -fx-fill: transparent;
+    -fx-stroke: #4a4a4a;
+    -fx-stroke-width: 1.8;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+
+.icon-button:hover .icon {
+    -fx-stroke: #111111;
+}
+
+/* --- Левая колонка -------------------------------------------------------- */
+
+.sidebar {
+    -fx-background-color: #ececec;
+    -fx-border-color: transparent #d0d0d0 transparent transparent;
+    -fx-border-width: 0 1 0 0;
+}
+
+.entry-list {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+}
+
+.entry-list:focused {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+}
+
+.entry-list .virtual-flow,
+.entry-list .virtual-flow .clipped-container,
+.entry-list .virtual-flow .sheet {
+    -fx-background-color: transparent;
+}
+
+.entry-list .list-cell {
+    -fx-background-color: transparent;
+    -fx-background-radius: 3;
+    -fx-padding: 6 8 6 8;
+}
+
+.entry-list .list-cell:filled:hover {
+    -fx-background-color: #e2e8ee;
+}
+
+.entry-list .list-cell:filled:selected {
+    -fx-background-color: #cfe4f7;
+}
+
+.entry-list .list-cell:filled:selected:hover {
+    -fx-background-color: #bdd9f2;
+}
+
+.entry-list .list-cell:empty {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.entry-title {
+    -fx-font-size: 13px;
+    -fx-text-fill: #1f1f1f;
+}
+
+.entry-login {
+    -fx-font-size: 11px;
+    -fx-text-fill: #6a6a6a;
+}
+
+.entry-category {
+    -fx-font-size: 10px;
+    -fx-text-fill: #7a7a7a;
+}
+
+.entry-list .list-cell:filled:selected .entry-title {
+    -fx-text-fill: #0b3d61;
+}
+
+.entry-list .list-cell:filled:selected .entry-login {
+    -fx-text-fill: #41607a;
+}
+
+.entry-list .list-cell:filled:selected .entry-category {
+    -fx-text-fill: #5a7488;
+}
+
+/* --- Скроллбары ----------------------------------------------------------- */
+
+.scroll-bar {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar:vertical {
+    -fx-pref-width: 10px;
+}
+
+.scroll-bar:horizontal {
+    -fx-pref-height: 10px;
+}
+
+.scroll-bar .track {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: #c0c0c0;
+    -fx-background-insets: 2;
+    -fx-background-radius: 5;
+}
+
+.scroll-bar .thumb:hover {
+    -fx-background-color: #9f9f9f;
+}
+
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+    -fx-shape: " ";
+    -fx-padding: 0;
+}
+
+.scroll-bar .corner {
+    -fx-background-color: transparent;
+}
+
+/* --- ComboBox ------------------------------------------------------------- */
+
+.combo-box {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3;
+    -fx-border-color: #c8c8c8;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-padding: 0;
+    -fx-pref-height: 32px;
+}
+
+.combo-box:hover {
+    -fx-border-color: #a8a8a8;
+}
+
+.combo-box:focused {
+    -fx-border-color: #0e639c;
+}
+
+.combo-box .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #1f1f1f;
+    -fx-padding: 6 4 6 8;
+}
+
+/* Редактор editable-ComboBox не должен рисовать вторую рамку. */
+.combo-box > .text-field,
+.combo-box > .text-field:hover,
+.combo-box > .text-field:focused {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-text-fill: #1f1f1f;
+    -fx-prompt-text-fill: #8a8a8a;
+    -fx-padding: 6 4 6 8;
+}
+
+.combo-box .arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0 8 0 2;
+}
+
+.combo-box .arrow {
+    -fx-background-color: #4a4a4a;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: #ffffff;
+    -fx-background-insets: 0;
+    -fx-border-color: #c8c8c8;
+    -fx-border-width: 1;
+    -fx-effect: null;
+}
+
+.combo-box-popup .list-view .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #1f1f1f;
+    -fx-padding: 6 10 6 10;
+}
+
+.combo-box-popup .list-view .list-cell:filled:hover,
+.combo-box-popup .list-view .list-cell:filled:selected {
+    -fx-background-color: #cfe4f7;
+    -fx-text-fill: #0b3d61;
+}
+
+/* --- Редактор ------------------------------------------------------------- */
+
+.editor {
+    -fx-background-color: #f4f4f4;
+}
+
+/* --- Строка состояния ----------------------------------------------------- */
+
+.status-bar {
+    -fx-background-color: #ececec;
+    -fx-border-color: #d0d0d0 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 4 14 4 14;
+    -fx-min-height: 26px;
+}
+
+.status-label {
+    -fx-font-size: 11px;
+    -fx-text-fill: #6a6a6a;
+}
+
+.status-error {
+    -fx-text-fill: #b3261e;
+}
+
+/* --- HIBP ----------------------------------------------------------------- */
+
+.hibp-warning {
+    -fx-font-size: 11px;
+    -fx-text-fill: #b3261e;
+}
+
+.hibp-safe {
+    -fx-font-size: 11px;
+    -fx-text-fill: #2e7d32;
+}
+
+/* --- Окно входа ----------------------------------------------------------- */
+
+.auth-root {
+    -fx-background-color: #f4f4f4;
+}
+
+.auth-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f1f1f;
+}
+
+.auth-subtitle {
+    -fx-font-size: 12px;
+    -fx-text-fill: #5a5a5a;
+}
+
+.auth-error {
+    -fx-font-size: 11px;
+    -fx-text-fill: #b3261e;
+}
+
+/* --- Диалоги и подсказки -------------------------------------------------- */
+
+.dialog-pane {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #c8c8c8;
+    -fx-border-width: 1;
+}
+
+.dialog-pane .label {
+    -fx-text-fill: #1f1f1f;
+}
+
+.dialog-pane > .content {
+    -fx-padding: 16;
+}
+
+.dialog-pane > .button-bar > .container {
+    -fx-background-color: #ffffff;
+    -fx-padding: 10 14 10 14;
+}
+
+.tooltip {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 3;
+    -fx-border-color: #c8c8c8;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-text-fill: #1f1f1f;
+    -fx-font-size: 11px;
+    -fx-padding: 5 8 5 8;
+    -fx-effect: null;
+}

@@ -1,0 +1,11 @@
+target/
+*.class
+.idea/
+*.iml
+.vscode/
+*.db
+vault.db
+vault.db-wal
+vault.db-shm
+security.log
+.DS_Store
