@@ -6,7 +6,7 @@
 
     <groupId>com.example</groupId>
     <artifactId>localvault</artifactId>
-    <version>1.0.2</version>
+    <version>1.0.3</version>
     <name>LocalVault</name>
     <description>Учебный локальный менеджер паролей на JavaFX + SQLite</description>
 
@@ -103,7 +103,7 @@
             </plugin>
 
             <!-- Собираем исполняемый fat-jar: JavaFX, SQLite и SLF4J внутри
-                 target/localvault-1.0.2.jar. Запуск: java -jar target\localvault-1.0.2.jar.
+                 target/localvault-1.0.3.jar. Запуск: java -jar target\localvault-1.0.3.jar.
                  Launcher не наследует Application, иначе JavaFX на classpath
                  не стартует («JavaFX runtime components are missing»). -->
             <plugin>

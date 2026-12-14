@@ -8,7 +8,7 @@
 
 Готовый установщик для Windows 10/11 x64:
 
-**[LocalVault-1.0.2.exe](https://github.com/Shurixxs/LocalVault/releases/download/v1.0.2/LocalVault-1.0.2.exe)** — 45,9 МБ
+**[LocalVault-1.0.3.exe](https://github.com/Shurixxs/LocalVault/releases/download/v1.0.3/LocalVault-1.0.3.exe)** — 45,9 МБ
 
 - [Все релизы](https://github.com/Shurixxs/LocalVault/releases)
 - [Последняя версия](https://github.com/Shurixxs/LocalVault/releases/latest)
@@ -18,7 +18,15 @@
 не нужен — скачать его можно по ссылке выше или через раздел **Releases**
 на странице репозитория.
 
-SHA-256 установщика: `35ECB6FD53F80D5183EF8776603FD90DFC7956C5930019D03E0820B394CF0AF1`
+SHA-256 установщика: `342165C3229E10AC7A5D28B9779FAEA380CB4EF652CB7E756CF923BF6790C97A`
+
+### Что нового в 1.0.3
+
+- Исправлено положение перечёркивающей линии у иконки «скрыть пароль».
+  Раньше она начиналась от конца предыдущей дуги и уходила за пределы иконки;
+  теперь идёт из левого верхнего угла в правый нижний.
+- Остальные изменения 1.0.2 сохранены: показ и скрытие пароля, исправленный
+  runtime с `java.net.http`, совместимость с существующим хранилищем.
 
 ### Что нового в 1.0.2
 
@@ -56,7 +64,7 @@ SHA-256 установщика: `35ECB6FD53F80D5183EF8776603FD90DFC7956C5930019D
 Отдельная причина — запуск `LocalVault.exe` без соседних папок `app` и
 `runtime`, например копии exe на рабочем столе. Запускайте через ярлык
 **LocalVault** или `C:\Program Files\LocalVault\LocalVault.exe`. Если ошибка
-повторяется с ярлыка в 1.0.2, переустановите приложение из этого релиза.
+повторяется с ярлыка в 1.0.3, переустановите приложение из этого релиза.
 
 ## Возможности
 
@@ -101,7 +109,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install_and_run.ps1
 2. Проверит Maven; если его нет, скачает Apache Maven во временный каталог
    и добавит его `bin` в `PATH` только текущей сессии.
 3. Выполнит `mvn clean package`.
-4. Запустит собранный `target\localvault-1.0.2.jar`.
+4. Запустит собранный `target\localvault-1.0.3.jar`.
 
 Для установки JDK может потребоваться подтверждение UAC: MSI ставит JDK в
 `C:\Program Files\Eclipse Adoptium` и прописывает `JAVA_HOME`/`PATH`. Если
@@ -146,7 +154,7 @@ mvn clean compile
 Его можно запускать напрямую:
 
 ```powershell
-java -jar target\localvault-1.0.2.jar
+java -jar target\localvault-1.0.3.jar
 ```
 
 База создаётся автоматически:
