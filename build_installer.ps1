@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 <#
 .SYNOPSIS
     Собирает Windows-установщик LocalVault через jpackage.
@@ -7,10 +7,10 @@
     Требования:
       - JDK 17+ с jpackage.exe;
       - WiX Toolset v3 (candle.exe и light.exe) в PATH или стандартном каталоге;
-      - собранный fat-jar target\localvault-1.0.1.jar.
+      - собранный fat-jar target\localvault-1.0.2.jar.
 
     Результат:
-      target\installer\LocalVault-1.0.1.exe
+      target\installer\LocalVault-1.0.2.exe
 
 .NOTES
     Запуск:
@@ -31,8 +31,8 @@ try {
 
 $ProjectRoot = $PSScriptRoot
 $AppName = 'LocalVault'
-$AppVersion = '1.0.1'
-$MainJar = 'localvault-1.0.1.jar'
+$AppVersion = '1.0.2'
+$MainJar = 'localvault-1.0.2.jar'
 $MainClass = 'com.example.vault.Launcher'
 
 # Фиксированный UUID нужен, чтобы будущие версии ставились поверх текущей,

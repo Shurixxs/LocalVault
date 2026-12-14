@@ -74,6 +74,9 @@ public class MainWindow extends Stage {
     private final TextField titleField = new TextField();
     private final TextField loginField = new TextField();
     private final PasswordField passwordField = new PasswordField();
+    private final TextField visiblePasswordField = new TextField();
+    private final StackPane passwordPane = new StackPane(passwordField, visiblePasswordField);
+    private final Button passwordVisibilityButton = new Button();
     private final ComboBox<Integer> lengthBox = new ComboBox<>();
     private final ComboBox<String> categoryBox = new ComboBox<>();
     private final ComboBox<String> categoryFilter = new ComboBox<>();
@@ -95,6 +98,7 @@ public class MainWindow extends Stage {
     private long editingId = -1L;
     private long hibpRequestId;
     private boolean lightTheme;
+    private boolean passwordVisible;
 
     public MainWindow(DatabaseManager database) {
         this.database = database;
@@ -104,6 +108,9 @@ public class MainWindow extends Stage {
         setMinWidth(880);
         setMinHeight(560);
         Main.setupIcon(this);
+
+        // Скрытое и видимое поля всегда содержат один и тот же пароль.
+        visiblePasswordField.textProperty().bindBidirectional(passwordField.textProperty());
 
         Scene scene = new Scene(buildRoot(), 1040, 640);
         scene.getStylesheets().add(Main.stylesheetUrl());
@@ -294,6 +301,8 @@ public class MainWindow extends Stage {
         loginField.setMaxWidth(Double.MAX_VALUE);
         passwordField.setPromptText("Пароль");
         passwordField.setMaxWidth(Double.MAX_VALUE);
+        visiblePasswordField.setPromptText("Пароль");
+        visiblePasswordField.setMaxWidth(Double.MAX_VALUE);
 
         categoryBox.setEditable(true);
         categoryBox.setMaxWidth(Double.MAX_VALUE);
@@ -351,9 +360,47 @@ public class MainWindow extends Stage {
         Button copyButton = iconButton(Icons.COPY, "Копировать пароль");
         copyButton.setOnAction(event -> copyPassword());
 
-        HBox.setHgrow(passwordField, Priority.ALWAYS);
-        row.getChildren().addAll(passwordField, lengthBox, generateButton, copyButton);
+        passwordVisibilityButton.setGraphic(Icons.icon(Icons.EYE, 16));
+        passwordVisibilityButton.getStyleClass().add("icon-button");
+        passwordVisibilityButton.setTooltip(new Tooltip("Показать пароль"));
+        passwordVisibilityButton.setOnAction(event -> togglePasswordVisibility());
+
+        passwordPane.setMaxWidth(Double.MAX_VALUE);
+        passwordPane.getStyleClass().add("password-pane");
+        passwordField.setMaxWidth(Double.MAX_VALUE);
+        visiblePasswordField.setMaxWidth(Double.MAX_VALUE);
+        visiblePasswordField.setVisible(false);
+        visiblePasswordField.setManaged(false);
+
+        HBox.setHgrow(passwordPane, Priority.ALWAYS);
+        row.getChildren().addAll(passwordPane, passwordVisibilityButton, lengthBox, generateButton, copyButton);
         return row;
+    }
+
+    private void togglePasswordVisibility() {
+        passwordVisible = !passwordVisible;
+        updatePasswordVisibility();
+
+        TextField target = passwordVisible ? visiblePasswordField : passwordField;
+        target.requestFocus();
+        target.positionCaret(target.getText().length());
+    }
+
+    private void updatePasswordVisibility() {
+        passwordField.setVisible(!passwordVisible);
+        passwordField.setManaged(!passwordVisible);
+        visiblePasswordField.setVisible(passwordVisible);
+        visiblePasswordField.setManaged(passwordVisible);
+        passwordVisibilityButton.setGraphic(Icons.icon(passwordVisible ? Icons.EYE_OFF : Icons.EYE, 16));
+        passwordVisibilityButton.setTooltip(new Tooltip(
+                passwordVisible ? "Скрыть пароль" : "Показать пароль"));
+    }
+
+    private void hidePassword() {
+        if (passwordVisible) {
+            passwordVisible = false;
+            updatePasswordVisibility();
+        }
     }
 
     private HBox buildHibpRow() {
@@ -542,6 +589,7 @@ public class MainWindow extends Stage {
         titleField.clear();
         loginField.clear();
         passwordField.clear();
+        hidePassword();
         categoryBox.setValue(DatabaseManager.DEFAULT_CATEGORY);
         categoryBox.getEditor().setText(DatabaseManager.DEFAULT_CATEGORY);
         clearHibp();
@@ -555,6 +603,7 @@ public class MainWindow extends Stage {
         titleField.setText(entry.title());
         loginField.setText(entry.login());
         passwordField.setText(entry.password());
+        hidePassword();
         categoryBox.setValue(entry.category());
         categoryBox.getEditor().setText(entry.category());
         clearHibp();
@@ -583,7 +632,7 @@ public class MainWindow extends Stage {
         }
         if (password.isEmpty()) {
             error("Пароль не может быть пустым.");
-            passwordField.requestFocus();
+            (passwordVisible ? visiblePasswordField : passwordField).requestFocus();
             return;
         }
 
@@ -651,8 +700,9 @@ public class MainWindow extends Stage {
         int length = lengthBox.getValue() == null ? 20 : lengthBox.getValue();
         String password = CryptoUtils.generatePassword(length);
         passwordField.setText(password);
-        passwordField.positionCaret(password.length());
-        passwordField.requestFocus();
+        TextField target = passwordVisible ? visiblePasswordField : passwordField;
+        target.positionCaret(password.length());
+        target.requestFocus();
         info("Пароль сгенерирован: " + length + " символов.");
     }
 
