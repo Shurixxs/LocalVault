@@ -2,8 +2,8 @@
 
 ## Иконки
 
-Пути SVG-иконок в `src/main/java/com/example/vault/Icons.java` адаптированы из
-набора [Lucide](https://lucide.dev).
+Пути SVG-иконок в `src/renderer/index.html` адаптированы из набора
+[Lucide](https://lucide.dev).
 
 ISC License
 
@@ -25,4 +25,13 @@ THIS SOFTWARE.
 
 ## Шрифт
 
-Hack — см. `src/main/resources/fonts/Hack-LICENSE.md`.
+Hack — см. `src/renderer/fonts/Hack-LICENSE.md` (MIT / Bitstream Vera License).
+
+## Зависимости
+
+- [Electron](https://www.electronjs.org/) — MIT License.
+- [sql.js](https://github.com/sql-js/sql.js) — MIT License.
+- [SQLite](https://www.sqlite.org/) — Public Domain.
+- [electron-builder](https://www.electron.build/) — MIT License (инструмент сборки).
+
+Тексты лицензий зависимостей находятся в `node_modules/<пакет>/LICENSE`.

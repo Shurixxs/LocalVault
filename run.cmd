@@ -2,22 +2,25 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 
-if /I "%~1"=="--no-build" goto :run
-
-echo Building LocalVault...
-call mvn -q -DskipTests package
+where node >nul 2>nul
 if errorlevel 1 (
-    echo.
-    echo Build failed. Install JDK 17+ and Maven 3.9+ and make sure they are in PATH.
+    echo Node.js 22+ not found. Install it from https://nodejs.org/ and try again.
     pause
     exit /b 1
 )
 
-:run
-set "JAVA_EXE=java"
-if defined JAVA_HOME set "JAVA_EXE=%JAVA_HOME%\bin\java.exe"
+if not exist "node_modules" (
+    echo Installing dependencies...
+    call npm.cmd install --no-audit --no-fund
+    if errorlevel 1 (
+        echo.
+        echo npm install failed.
+        pause
+        exit /b 1
+    )
+)
 
-"%JAVA_EXE%" --module-path "target\javafx" --add-modules javafx.controls -cp "target\classes;target\lib\*" com.example.vault.Main
+call npm.cmd start
 if errorlevel 1 (
     echo.
     echo LocalVault exited with an error.

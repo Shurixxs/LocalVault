@@ -2,10 +2,14 @@
 set -eu
 cd "$(dirname "$0")"
 
-if [ "${1:-}" != "--no-build" ]; then
-    echo "Building LocalVault..."
-    mvn -q -DskipTests package
+if ! command -v node >/dev/null 2>&1; then
+    echo "Node.js 22+ not found. Install it from https://nodejs.org/" >&2
+    exit 1
 fi
 
-exec java --module-path target/javafx --add-modules javafx.controls \
-    -cp "target/classes:target/lib/*" com.example.vault.Main
+if [ ! -d node_modules ]; then
+    echo "Installing dependencies..."
+    npm install --no-audit --no-fund
+fi
+
+exec npm start

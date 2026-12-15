@@ -1,18 +1,20 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 Set-Location -LiteralPath $PSScriptRoot
 
-if ($args -notcontains '--no-build') {
-    Write-Host 'Building LocalVault...'
-    mvn -q -DskipTests package
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    throw 'Node.js 22+ не найден. Установите его с https://nodejs.org/ и повторите запуск.'
+}
+
+$npm = if (Get-Command npm.cmd -ErrorAction SilentlyContinue) { 'npm.cmd' } else { 'npm' }
+
+if (-not (Test-Path 'node_modules')) {
+    Write-Host 'Установка зависимостей...'
+    & $npm install --no-audit --no-fund
     if ($LASTEXITCODE -ne 0) {
-        throw 'Maven build failed. Install JDK 17+ and Maven 3.9+.'
+        throw 'npm install завершился с ошибкой.'
     }
 }
 
-$java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' } else { 'java' }
-
-& $java --module-path 'target\javafx' --add-modules javafx.controls `
-    -cp 'target\classes;target\lib\*' com.example.vault.Main
-
+& $npm start
 exit $LASTEXITCODE
