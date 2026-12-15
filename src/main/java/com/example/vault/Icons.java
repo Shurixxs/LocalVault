@@ -5,11 +5,7 @@ import javafx.scene.shape.SVGPath;
 import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.shape.StrokeLineJoin;
 
-/**
- * Монохромные stroke-иконки 24×24 (адаптированные пути Lucide, ISC License).
- * Никаких эмодзи: только векторные контуры, цвет задаётся в CSS классом
- * {@code .icon}.
- */
+// Монохромные stroke-иконки 24×24 по путям Lucide (ISC License).
 public final class Icons {
 
     public static final String LOCK =
@@ -65,10 +61,6 @@ public final class Icons {
     private Icons() {
     }
 
-    /**
-     * @param pathData SVG path в системе координат 24×24
-     * @param size     желаемый размер в пикселях
-     */
     public static Group icon(String pathData, double size) {
         SVGPath path = new SVGPath();
         path.setContent(pathData);
