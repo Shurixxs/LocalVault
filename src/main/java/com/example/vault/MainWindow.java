@@ -51,11 +51,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletionException;
 
-/**
- * Главное окно: слева поиск и список записей, справа — редактор.
- * Все операции с базой выполняются на FX-потоке: для локального файла
- * SQLite этого достаточно.
- */
+// Главное окно: список записей слева, редактор справа; БД работает в FX-потоке.
 public class MainWindow extends Stage {
 
     private static final String ALL_CATEGORIES = "Все категории";
@@ -66,28 +62,28 @@ public class MainWindow extends Stage {
     private final DatabaseManager database;
 
     private final ObservableList<DatabaseManager.Entry> entries = FXCollections.observableArrayList();
-    private final FilteredList<DatabaseManager.Entry> filteredEntries =
+    private final FilteredList<DatabaseManager.Entry> shownEntries =
             new FilteredList<>(entries, entry -> true);
 
-    private final ListView<DatabaseManager.Entry> entryList = new ListView<>(filteredEntries);
+    private final ListView<DatabaseManager.Entry> entryList = new ListView<>(shownEntries);
     private final TextField searchField = new TextField();
     private final TextField titleField = new TextField();
     private final TextField loginField = new TextField();
     private final PasswordField passwordField = new PasswordField();
-    private final TextField visiblePasswordField = new TextField();
-    private final StackPane passwordPane = new StackPane(passwordField, visiblePasswordField);
-    private final Button passwordVisibilityButton = new Button();
+    private final TextField plainPwField = new TextField();
+    private final StackPane pwPane = new StackPane(passwordField, plainPwField);
+    private final Button eyeBtn = new Button();
     private final ComboBox<Integer> lengthBox = new ComboBox<>();
     private final ComboBox<String> categoryBox = new ComboBox<>();
-    private final ComboBox<String> categoryFilter = new ComboBox<>();
+    private final ComboBox<String> catFilter = new ComboBox<>();
 
     private final Label editorHeader = new Label();
     private final Label countLabel = new Label();
     private final Label statusLabel = new Label();
-    private final Label placeholderLabel = new Label("Записей пока нет");
+    private final Label emptyLabel = new Label("Записей пока нет");
     private final Label hibpLabel = new Label();
     private final Button deleteButton = new Button("Удалить");
-    private final Button hibpCheckButton = new Button("Проверить пароль");
+    private final Button hibpBtn = new Button("Проверить пароль");
     private final Button themeButton = new Button();
 
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -110,7 +106,7 @@ public class MainWindow extends Stage {
         Main.setupIcon(this);
 
         // Скрытое и видимое поля всегда содержат один и тот же пароль.
-        visiblePasswordField.textProperty().bindBidirectional(passwordField.textProperty());
+        plainPwField.textProperty().bindBidirectional(passwordField.textProperty());
 
         Scene scene = new Scene(buildRoot(), 1040, 640);
         scene.getStylesheets().add(Main.stylesheetUrl());
@@ -122,8 +118,7 @@ public class MainWindow extends Stage {
                 (observable, oldValue, newValue) -> clearHibp());
 
         setOnCloseRequest(event -> Platform.exit());
-        // Stage.show() — final. Прячем содержимое до показа, чтобы не было
-        // вспышки первого кадра, и запускаем FadeTransition после показа.
+    // Stage.show() — final: прячем содержимое до показа и запускаем FadeTransition после.
         setOnShowing(event -> {
             if (getScene() != null) {
                 getScene().getRoot().setOpacity(0.0);
@@ -191,16 +186,16 @@ public class MainWindow extends Stage {
         HBox.setHgrow(searchBox, Priority.ALWAYS);
         searchRow.setAlignment(Pos.CENTER_LEFT);
 
-        categoryFilter.setMaxWidth(Double.MAX_VALUE);
-        categoryFilter.setPromptText(ALL_CATEGORIES);
-        categoryFilter.setTooltip(new Tooltip("Фильтр по категории"));
-        categoryFilter.valueProperty().addListener(
+        catFilter.setMaxWidth(Double.MAX_VALUE);
+        catFilter.setPromptText(ALL_CATEGORIES);
+        catFilter.setTooltip(new Tooltip("Фильтр по категории"));
+        catFilter.valueProperty().addListener(
                 (observable, oldValue, newValue) -> applyFilter(searchField.getText()));
-        VBox.setMargin(categoryFilter, new Insets(0, 0, 0, 0));
+        VBox.setMargin(catFilter, new Insets(0, 0, 0, 0));
 
         entryList.getStyleClass().add("entry-list");
-        placeholderLabel.getStyleClass().add("placeholder-label");
-        entryList.setPlaceholder(placeholderLabel);
+        emptyLabel.getStyleClass().add("placeholder-label");
+        entryList.setPlaceholder(emptyLabel);
         entryList.setCellFactory(list -> new EntryListCell());
         entryList.getSelectionModel().selectedItemProperty().addListener(
                 (observable, oldValue, newValue) -> {
@@ -212,7 +207,7 @@ public class MainWindow extends Stage {
                 });
         VBox.setVgrow(entryList, Priority.ALWAYS);
 
-        sidebar.getChildren().addAll(brand, searchRow, categoryFilter, entryList);
+        sidebar.getChildren().addAll(brand, searchRow, catFilter, entryList);
         return sidebar;
     }
 
@@ -301,8 +296,8 @@ public class MainWindow extends Stage {
         loginField.setMaxWidth(Double.MAX_VALUE);
         passwordField.setPromptText("Пароль");
         passwordField.setMaxWidth(Double.MAX_VALUE);
-        visiblePasswordField.setPromptText("Пароль");
-        visiblePasswordField.setMaxWidth(Double.MAX_VALUE);
+        plainPwField.setPromptText("Пароль");
+        plainPwField.setMaxWidth(Double.MAX_VALUE);
 
         categoryBox.setEditable(true);
         categoryBox.setMaxWidth(Double.MAX_VALUE);
@@ -360,58 +355,58 @@ public class MainWindow extends Stage {
         Button copyButton = iconButton(Icons.COPY, "Копировать пароль");
         copyButton.setOnAction(event -> copyPassword());
 
-        passwordVisibilityButton.setGraphic(Icons.icon(Icons.EYE, 16));
-        passwordVisibilityButton.getStyleClass().add("icon-button");
-        passwordVisibilityButton.setTooltip(new Tooltip("Показать пароль"));
-        passwordVisibilityButton.setOnAction(event -> togglePasswordVisibility());
+        eyeBtn.setGraphic(Icons.icon(Icons.EYE, 16));
+        eyeBtn.getStyleClass().add("icon-button");
+        eyeBtn.setTooltip(new Tooltip("Показать пароль"));
+        eyeBtn.setOnAction(event -> togglePassword());
 
-        passwordPane.setMaxWidth(Double.MAX_VALUE);
-        passwordPane.getStyleClass().add("password-pane");
+        pwPane.setMaxWidth(Double.MAX_VALUE);
+        pwPane.getStyleClass().add("password-pane");
         passwordField.setMaxWidth(Double.MAX_VALUE);
-        visiblePasswordField.setMaxWidth(Double.MAX_VALUE);
-        visiblePasswordField.setVisible(false);
-        visiblePasswordField.setManaged(false);
+        plainPwField.setMaxWidth(Double.MAX_VALUE);
+        plainPwField.setVisible(false);
+        plainPwField.setManaged(false);
 
-        HBox.setHgrow(passwordPane, Priority.ALWAYS);
-        row.getChildren().addAll(passwordPane, passwordVisibilityButton, lengthBox, generateButton, copyButton);
+        HBox.setHgrow(pwPane, Priority.ALWAYS);
+        row.getChildren().addAll(pwPane, eyeBtn, lengthBox, generateButton, copyButton);
         return row;
     }
 
-    private void togglePasswordVisibility() {
+    private void togglePassword() {
         passwordVisible = !passwordVisible;
-        updatePasswordVisibility();
+        updatePasswordView();
 
-        TextField target = passwordVisible ? visiblePasswordField : passwordField;
+        TextField target = passwordVisible ? plainPwField : passwordField;
         target.requestFocus();
         target.positionCaret(target.getText().length());
     }
 
-    private void updatePasswordVisibility() {
+    private void updatePasswordView() {
         passwordField.setVisible(!passwordVisible);
         passwordField.setManaged(!passwordVisible);
-        visiblePasswordField.setVisible(passwordVisible);
-        visiblePasswordField.setManaged(passwordVisible);
-        passwordVisibilityButton.setGraphic(Icons.icon(passwordVisible ? Icons.EYE_OFF : Icons.EYE, 16));
-        passwordVisibilityButton.setTooltip(new Tooltip(
+        plainPwField.setVisible(passwordVisible);
+        plainPwField.setManaged(passwordVisible);
+        eyeBtn.setGraphic(Icons.icon(passwordVisible ? Icons.EYE_OFF : Icons.EYE, 16));
+        eyeBtn.setTooltip(new Tooltip(
                 passwordVisible ? "Скрыть пароль" : "Показать пароль"));
     }
 
     private void hidePassword() {
         if (passwordVisible) {
             passwordVisible = false;
-            updatePasswordVisibility();
+            updatePasswordView();
         }
     }
 
     private HBox buildHibpRow() {
-        hibpCheckButton.setTooltip(new Tooltip(
+        hibpBtn.setTooltip(new Tooltip(
                 "Проверить пароль по базе Have I Been Pwned (передаются только 5 символов SHA-1)"));
-        hibpCheckButton.setOnAction(event -> checkPasswordLeak());
+        hibpBtn.setOnAction(event -> checkPasswordLeak());
 
         hibpLabel.getStyleClass().add("muted-small");
         hibpLabel.setWrapText(true);
 
-        HBox row = new HBox(10, hibpCheckButton, hibpLabel);
+        HBox row = new HBox(10, hibpBtn, hibpLabel);
         row.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(hibpLabel, Priority.ALWAYS);
         return row;
@@ -464,12 +459,12 @@ public class MainWindow extends Stage {
 
     private void applyFilter(String query) {
         String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        String selectedCategory = categoryFilter.getValue();
+        String selectedCategory = catFilter.getValue();
         boolean allCategories = selectedCategory == null
                 || selectedCategory.isBlank()
                 || ALL_CATEGORIES.equals(selectedCategory);
 
-        filteredEntries.setPredicate(entry -> {
+        shownEntries.setPredicate(entry -> {
             boolean categoryMatches = allCategories
                     || DatabaseManager.normalizeCategory(entry.category())
                             .equals(selectedCategory);
@@ -483,12 +478,9 @@ public class MainWindow extends Stage {
         updateCount();
     }
 
-    /**
-     * Обновляет оба ComboBox категорий: фильтр слева и редактор справа.
-     * Значения из существующих записей добавляются к базовому списку.
-     */
-    private void refreshCategoryChoices() {
-        String filterValue = categoryFilter.getValue();
+    // Обновляет категории в фильтре и редакторе.
+    private void refreshCategories() {
+        String filterValue = catFilter.getValue();
         String editorValue = categoryBox.getEditor().getText();
 
         List<String> filterItems = new ArrayList<>();
@@ -500,8 +492,8 @@ public class MainWindow extends Stage {
             addCategoryIfAbsent(filterItems, entry.category());
         }
 
-        categoryFilter.getItems().setAll(filterItems);
-        categoryFilter.setValue(filterValue != null && filterItems.contains(filterValue)
+        catFilter.getItems().setAll(filterItems);
+        catFilter.setValue(filterValue != null && filterItems.contains(filterValue)
                 ? filterValue
                 : ALL_CATEGORIES);
 
@@ -521,35 +513,35 @@ public class MainWindow extends Stage {
     }
 
     private void updateCount() {
-        int visible = filteredEntries.size();
+        int visible = shownEntries.size();
         int total = entries.size();
         countLabel.setText(visible == total ? Integer.toString(total) : visible + "/" + total);
-        placeholderLabel.setText(entries.isEmpty() ? "Записей пока нет" : "Ничего не найдено");
+        emptyLabel.setText(entries.isEmpty() ? "Записей пока нет" : "Ничего не найдено");
     }
 
     private void loadEntries(long selectId) {
         try {
             List<DatabaseManager.Entry> loaded = database.loadEntries();
             entries.setAll(loaded);
-            refreshCategoryChoices();
+            refreshCategories();
             applyFilter(searchField.getText());
 
             if (selectId > 0) {
                 DatabaseManager.Entry target = findById(selectId);
-                if (target != null && !filteredEntries.contains(target)) {
+                if (target != null && !shownEntries.contains(target)) {
                     // Сохранённая запись не должна потеряться из-за фильтров.
-                    if (categoryFilter.getValue() != null
-                            && !ALL_CATEGORIES.equals(categoryFilter.getValue())) {
-                        categoryFilter.setValue(ALL_CATEGORIES);
+                    if (catFilter.getValue() != null
+                            && !ALL_CATEGORIES.equals(catFilter.getValue())) {
+                        catFilter.setValue(ALL_CATEGORIES);
                     }
                     searchField.clear();
                 }
                 selectEntry(selectId);
             } else if (!entries.isEmpty()) {
-                if (filteredEntries.isEmpty()) {
+                if (shownEntries.isEmpty()) {
                     searchField.clear();
                 }
-                if (!filteredEntries.isEmpty()) {
+                if (!shownEntries.isEmpty()) {
                     entryList.getSelectionModel().selectFirst();
                     entryList.scrollTo(0);
                 } else {
@@ -632,7 +624,7 @@ public class MainWindow extends Stage {
         }
         if (password.isEmpty()) {
             error("Пароль не может быть пустым.");
-            (passwordVisible ? visiblePasswordField : passwordField).requestFocus();
+            (passwordVisible ? plainPwField : passwordField).requestFocus();
             return;
         }
 
@@ -700,7 +692,7 @@ public class MainWindow extends Stage {
         int length = lengthBox.getValue() == null ? 20 : lengthBox.getValue();
         String password = CryptoUtils.generatePassword(length);
         passwordField.setText(password);
-        TextField target = passwordVisible ? visiblePasswordField : passwordField;
+        TextField target = passwordVisible ? plainPwField : passwordField;
         target.positionCaret(password.length());
         target.requestFocus();
         info("Пароль сгенерирован: " + length + " символов.");
@@ -718,12 +710,7 @@ public class MainWindow extends Stage {
         info("Пароль скопирован в буфер обмена.");
     }
 
-    /**
-     * Асинхронная проверка пароля через Have I Been Pwned.
-     *
-     * <p>Используется k-anonymity: наружу уходят только первые 5 символов
-     * SHA-1-хеша. Полный хеш и сам пароль не передаются.</p>
-     */
+    // HIBP k-anonymity: наружу уходят только первые 5 символов SHA-1.
     private void checkPasswordLeak() {
         String password = passwordField.getText();
         if (password == null || password.isEmpty()) {
@@ -736,7 +723,7 @@ public class MainWindow extends Stage {
         String prefix = hash.substring(0, 5);
         String suffix = hash.substring(5);
 
-        hibpCheckButton.setDisable(true);
+        hibpBtn.setDisable(true);
         setHibp("Проверка в Have I Been Pwned...", "muted-small");
 
         HttpRequest request = HttpRequest.newBuilder()
@@ -759,7 +746,7 @@ public class MainWindow extends Stage {
                     if (requestId != hibpRequestId) {
                         return;
                     }
-                    hibpCheckButton.setDisable(false);
+                    hibpBtn.setDisable(false);
                     if (error != null) {
                         setHibp("Не удалось проверить пароль: " + rootCause(error),
                                 "hibp-warning");
@@ -776,7 +763,7 @@ public class MainWindow extends Stage {
 
     private void clearHibp() {
         hibpRequestId++;
-        hibpCheckButton.setDisable(false);
+        hibpBtn.setDisable(false);
         hibpLabel.setText("");
         hibpLabel.getStyleClass().removeAll("hibp-warning", "hibp-safe", "muted-small");
     }
@@ -849,7 +836,7 @@ public class MainWindow extends Stage {
                 : message;
     }
 
-    /** Ячейка списка: название и логин, без расшифровки пароля на экране. */
+    // Ячейка списка: название, логин и категория.
     private static final class EntryListCell extends ListCell<DatabaseManager.Entry> {
 
         private final Label titleLabel = new Label();
