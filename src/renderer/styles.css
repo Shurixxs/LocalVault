@@ -1,0 +1,800 @@
+/* ==========================================================================
+   LocalVault — темы «тёмная IDE» и светлая.
+   ========================================================================== */
+
+@font-face {
+    font-family: "Hack";
+    src: url("fonts/Hack-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-style: normal;
+    font-display: block;
+}
+
+:root {
+    color-scheme: dark;
+
+    --bg: #1e1e1e;
+    --sidebar: #181818;
+    --input-bg: #252526;
+    --dialog-bg: #252526;
+    --border: #3c3c3c;
+    --border-hover: #4a4a4a;
+    --text: #d4d4d4;
+    --text-strong: #e6e6e6;
+    --muted: #8a8a8a;
+    --muted-2: #6e6e6e;
+    --placeholder: #6e6e6e;
+
+    --accent: #007acc;
+    --accent-strong: #0e639c;
+    --accent-hover: #1177bb;
+    --selection: #094771;
+    --selection-hover: #0b5384;
+
+    --button-bg: #2d2d2d;
+    --button-hover: #373737;
+    --button-active: #444444;
+
+    --danger: #f48771;
+    --danger-border: #5a2a2a;
+    --danger-border-hover: #7a3434;
+    --danger-bg-hover: #3a1f1f;
+    --success: #89d185;
+
+    --icon: #b8b8b8;
+    --icon-hover: #ffffff;
+    --icon-hover-bg: #2a2d2e;
+
+    --list-hover: #262829;
+    --scroll-thumb: #3f3f3f;
+    --entry-login: #8a8a8a;
+    --entry-category: #6e6e6e;
+    --selected-title: #ffffff;
+    --selected-login: #b8d4ea;
+    --selected-category: #9fc0d8;
+    --shadow: rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="light"] {
+    color-scheme: light;
+
+    --bg: #f4f4f4;
+    --sidebar: #ececec;
+    --input-bg: #ffffff;
+    --dialog-bg: #ffffff;
+    --border: #c8c8c8;
+    --border-hover: #a8a8a8;
+    --text: #1f1f1f;
+    --text-strong: #1f1f1f;
+    --muted: #6a6a6a;
+    --muted-2: #7a7a7a;
+    --placeholder: #8a8a8a;
+
+    --accent: #0e639c;
+    --accent-strong: #0e639c;
+    --accent-hover: #1177bb;
+    --selection: #cfe4f7;
+    --selection-hover: #bdd9f2;
+
+    --button-bg: #ffffff;
+    --button-hover: #eef2f6;
+    --button-active: #e2e8ee;
+
+    --danger: #b3261e;
+    --danger-border: #c9a0a0;
+    --danger-border-hover: #b3261e;
+    --danger-bg-hover: #fbeaea;
+    --success: #2e7d32;
+
+    --icon: #4a4a4a;
+    --icon-hover: #111111;
+    --icon-hover-bg: #e6ebf0;
+
+    --list-hover: #e2e8ee;
+    --scroll-thumb: #c0c0c0;
+    --entry-login: #6a6a6a;
+    --entry-category: #7a7a7a;
+    --selected-title: #0b3d61;
+    --selected-login: #41607a;
+    --selected-category: #5a7488;
+    --shadow: rgba(0, 0, 0, 0.22);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Hack", Consolas, "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.35;
+    overflow: hidden;
+    user-select: none;
+}
+
+input,
+select,
+textarea {
+    font-family: inherit;
+    font-size: inherit;
+    user-select: text;
+}
+
+button {
+    font-family: inherit;
+    font-size: inherit;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.icon-sprite {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+.icon {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* --- Типографика ---------------------------------------------------------- */
+
+.app-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-strong);
+    letter-spacing: 0.02em;
+}
+
+.muted-small {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.editor-header {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.field-label {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.placeholder-label {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+/* --- Поля ввода ----------------------------------------------------------- */
+
+.text-input,
+.select-input {
+    width: 100%;
+    min-height: 34px;
+    padding: 7px 10px;
+    background: var(--input-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    outline: none;
+}
+
+.text-input:hover,
+.select-input:hover {
+    border-color: var(--border-hover);
+}
+
+.text-input:focus,
+.select-input:focus {
+    border-color: var(--accent);
+}
+
+.text-input::placeholder {
+    color: var(--placeholder);
+    opacity: 1;
+}
+
+.text-input:disabled {
+    opacity: 0.55;
+}
+
+.select-input {
+    padding-right: 6px;
+    cursor: pointer;
+}
+
+.field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+/* --- Кнопки --------------------------------------------------------------- */
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 7px 14px;
+    min-height: 34px;
+    background: var(--button-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+    background: var(--button-hover);
+}
+
+.button:active:not(:disabled) {
+    background: var(--button-active);
+}
+
+.button:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.primary-button {
+    background: var(--accent-strong);
+    border-color: var(--accent-strong);
+    color: #ffffff;
+}
+
+.primary-button:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+}
+
+.primary-button:active:not(:disabled) {
+    background: #0b5384;
+    border-color: #0b5384;
+}
+
+.danger-button {
+    background: transparent;
+    border-color: var(--danger-border);
+    color: var(--danger);
+}
+
+.danger-button:hover:not(:disabled) {
+    background: var(--danger-bg-hover);
+    border-color: var(--danger-border-hover);
+}
+
+.icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 8px;
+    background: transparent;
+    color: var(--icon);
+    border: 1px solid transparent;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.icon-button:hover {
+    background: var(--icon-hover-bg);
+    color: var(--icon-hover);
+}
+
+.icon-button:active {
+    background: var(--button-active);
+}
+
+.icon-button:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.icon-button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+/* --- Окно входа ----------------------------------------------------------- */
+
+.auth-view {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    background: var(--bg);
+}
+
+.auth-card {
+    width: 100%;
+    padding: 28px 34px 24px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--icon);
+}
+
+.auth-title {
+    margin: 26px 0 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-strong);
+}
+
+.auth-subtitle {
+    margin: 6px 0 20px;
+    max-width: 372px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+#auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.auth-error {
+    min-height: 20px;
+    margin-top: 10px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--danger);
+}
+
+.auth-submit-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.auth-submit-row .primary-button {
+    flex: 1;
+}
+
+.crypto-note {
+    margin-top: 16px;
+}
+
+.spinner {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    flex: none;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* --- Главное окно --------------------------------------------------------- */
+
+.main-view {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: 100vh;
+}
+
+.main-view.fade-in {
+    animation: fade-in 500ms ease-out;
+}
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.sidebar {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    padding: 16px 14px 14px;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+}
+
+.brand-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--icon);
+}
+
+.count-label {
+    margin-left: auto;
+}
+
+.search-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.search-box {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+.search-icon {
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    transform: translateY(-50%);
+    color: var(--icon);
+    pointer-events: none;
+}
+
+.search-field {
+    width: 100%;
+    min-height: 34px;
+    padding: 7px 10px 7px 32px;
+    background: var(--input-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    outline: none;
+}
+
+.search-field:hover {
+    border-color: var(--border-hover);
+}
+
+.search-field:focus {
+    border-color: var(--accent);
+}
+
+.search-field::placeholder {
+    color: var(--placeholder);
+    opacity: 1;
+}
+
+.list-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.entry-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    outline: none;
+}
+
+.entry-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 8px;
+    margin: 0 0 2px;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.entry-item:hover {
+    background: var(--list-hover);
+}
+
+.entry-item[aria-selected="true"] {
+    background: var(--selection);
+}
+
+.entry-item[aria-selected="true"]:hover {
+    background: var(--selection-hover);
+}
+
+.entry-item:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+}
+
+.entry-title {
+    font-size: 13px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.entry-login {
+    font-size: 11px;
+    color: var(--entry-login);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.entry-category {
+    font-size: 10px;
+    color: var(--entry-category);
+}
+
+.entry-item[aria-selected="true"] .entry-title {
+    color: var(--selected-title);
+}
+
+.entry-item[aria-selected="true"] .entry-login {
+    color: var(--selected-login);
+}
+
+.entry-item[aria-selected="true"] .entry-category {
+    color: var(--selected-category);
+}
+
+.placeholder-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.editor {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    min-height: 0;
+    padding: 26px 34px 20px;
+    overflow-y: auto;
+    background: var(--bg);
+}
+
+.editor-top {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.editor-hint {
+    margin: 0;
+}
+
+.entry-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    flex: 1;
+    width: 100%;
+    max-width: 620px;
+}
+
+.password-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.password-pane {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+}
+
+.password-pane .text-input {
+    width: 100%;
+}
+
+.length-select {
+    width: 72px;
+    min-width: 64px;
+    flex: none;
+}
+
+.hibp-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 34px;
+}
+
+.hibp-label {
+    flex: 1;
+    min-width: 0;
+}
+
+.hibp-warning {
+    color: var(--danger);
+}
+
+.hibp-safe {
+    color: var(--success);
+}
+
+.editor-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 8px;
+}
+
+/* --- Строка состояния ----------------------------------------------------- */
+
+.status-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 26px;
+    padding: 4px 14px;
+    background: var(--sidebar);
+    border-top: 1px solid var(--border);
+}
+
+.status-bar .danger-button {
+    min-height: 24px;
+    padding: 2px 8px;
+    font-size: 11px;
+}
+
+.status-label {
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.db-path {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.status-error {
+    color: var(--danger);
+}
+
+/* --- Диалоги -------------------------------------------------------------- */
+
+.dialog {
+    width: 420px;
+    max-width: calc(100vw - 40px);
+    padding: 0;
+    background: var(--dialog-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    box-shadow: 0 12px 32px var(--shadow);
+}
+
+.dialog-wide {
+    width: 460px;
+}
+
+.dialog::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.dialog-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px;
+}
+
+.dialog-title {
+    margin: 0;
+    font-size: 16px;
+    color: var(--text-strong);
+}
+
+.dialog-message {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+.dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.dialog .auth-error {
+    margin-top: 0;
+}
+
+.dialog-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* --- Скроллбары ----------------------------------------------------------- */
+
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--scroll-thumb);
+    border: 2px solid transparent;
+    border-radius: 5px;
+    background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--border-hover);
+    background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+/* --- Уменьшение анимаций -------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+    }
+}

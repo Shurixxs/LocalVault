@@ -1,0 +1,58 @@
+{
+  "name": "localvault",
+  "version": "2.0.0",
+  "description": "Локальный менеджер паролей на Electron: AES-256-GCM, PBKDF2 и SQLite",
+  "main": "src/main/main.js",
+  "author": "LocalVault contributors",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "check": "node --check src/main/main.js && node --check src/main/database.js && node --check src/main/crypto.js && node --check src/main/hibp.js && node --check src/main/security-log.js && node --check src/main/settings.js && node --check src/main/clipboard.js && node --check src/main/file-permissions.js && node --check src/preload.js && node --check src/renderer/app.js && node --check src/shared/password-policy.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "sql.js": "^1.17.0"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.example.localvault",
+    "productName": "LocalVault",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "LICENSE",
+      "README.md"
+    ],
+    "asarUnpack": [
+      "node_modules/sql.js/dist/*.wasm"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "src/renderer/assets/app_icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LocalVault",
+      "artifactName": "LocalVault-${version}-setup.${ext}"
+    }
+  }
+}

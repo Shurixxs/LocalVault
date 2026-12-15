@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>LocalVault</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-lock" viewBox="0 0 24 24">
+        <path d="M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z M7 11V7a5 5 0 0 1 10 0v4"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+        <path d="M3 11a8 8 0 1 0 16 0 8 8 0 1 0-16 0 M21 21l-4.35-4.35"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M5 12h14 M12 5v14"/>
+    </symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24">
+        <path d="M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/>
+    </symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24">
+        <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/>
+    </symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24">
+        <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49 M14.084 14.158a3 3 0 0 1-4.242-4.242 M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143 M2 2l20 20"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M10 11v6 M14 11v6"/>
+    </symbol>
+    <symbol id="i-save" viewBox="0 0 24 24">
+        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z M17 21v-8H7v8 M7 3v5h8"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+        <path d="M12 2v2 M12 20v2 M4.93 4.93l1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41 M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+    </symbol>
+    <symbol id="i-key" viewBox="0 0 24 24">
+        <path d="M15.5 7.5l2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4 M21 2l-9.6 9.6 M13 15.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0"/>
+    </symbol>
+</svg>
+
+<section id="auth-view" class="auth-view" aria-labelledby="auth-title">
+    <div class="auth-card">
+        <div class="brand">
+            <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+            <span class="app-name">LOCALVAULT</span>
+        </div>
+        <h1 id="auth-title" class="auth-title">Вход в хранилище</h1>
+        <p id="auth-subtitle" class="auth-subtitle"></p>
+        <form id="auth-form" novalidate autocomplete="off">
+            <div class="field-group">
+                <label class="field-label" for="auth-password">МАСТЕР-ПАРОЛЬ</label>
+                <input id="auth-password" class="text-input" type="password" maxlength="128"
+                       autocomplete="off" spellcheck="false" aria-label="Мастер-пароль">
+            </div>
+            <div id="auth-confirm-group" class="field-group">
+                <label class="field-label" for="auth-confirm">ПОДТВЕРЖДЕНИЕ</label>
+                <input id="auth-confirm" class="text-input" type="password" maxlength="128"
+                       autocomplete="off" spellcheck="false" aria-label="Подтверждение мастер-пароля">
+            </div>
+            <div id="auth-error" class="auth-error" role="alert" aria-live="polite"></div>
+            <div class="auth-submit-row">
+                <button id="auth-submit" class="button primary-button" type="submit">Открыть</button>
+                <span id="auth-spinner" class="spinner" hidden aria-hidden="true"></span>
+            </div>
+        </form>
+        <div class="crypto-note muted-small">AES-256-GCM · PBKDF2-HMAC-SHA256 · локально</div>
+    </div>
+</section>
+
+<div id="main-view" class="main-view" hidden>
+    <aside class="sidebar">
+        <div class="brand-row">
+            <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+            <span class="app-name">LOCALVAULT</span>
+            <span id="count-label" class="muted-small count-label" title="Количество записей">0</span>
+            <button id="change-password-btn" class="icon-button" type="button"
+                    title="Сменить мастер-пароль" aria-label="Сменить мастер-пароль">
+                <svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg>
+            </button>
+            <button id="lock-btn" class="icon-button" type="button"
+                    title="Заблокировать (Ctrl+L)" aria-label="Заблокировать хранилище">
+                <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+            </button>
+            <button id="theme-btn" class="icon-button" type="button"
+                    title="Переключить тему" aria-label="Переключить тему">
+                <svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg>
+            </button>
+        </div>
+
+        <div class="search-row">
+            <div class="search-box">
+                <svg class="icon search-icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                <input id="search-input" class="search-field" type="search" placeholder="Поиск"
+                       aria-label="Поиск по записям" autocomplete="off" spellcheck="false">
+            </div>
+            <button id="add-btn" class="icon-button" type="button"
+                    title="Новая запись (Ctrl+N)" aria-label="Новая запись">
+                <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+            </button>
+        </div>
+
+        <select id="category-filter" class="select-input" aria-label="Фильтр по категории"></select>
+
+        <div class="list-wrap">
+            <ul id="entry-list" class="entry-list" role="listbox" aria-label="Записи" tabindex="0"></ul>
+            <div id="empty-list" class="placeholder-label">Записей пока нет</div>
+        </div>
+    </aside>
+
+    <main class="editor">
+        <div class="editor-top">
+            <h1 id="editor-header" class="editor-header">НОВАЯ ЗАПИСЬ</h1>
+            <p class="muted-small editor-hint">Изменения сохраняются кнопкой «Сохранить» (Ctrl+S).</p>
+        </div>
+
+        <form id="entry-form" class="entry-form" novalidate autocomplete="off">
+            <div class="field-group">
+                <label class="field-label" for="title-input">НАЗВАНИЕ</label>
+                <input id="title-input" class="text-input" type="text" maxlength="200"
+                       placeholder="Например, GitHub" spellcheck="false">
+            </div>
+            <div class="field-group">
+                <label class="field-label" for="category-input">КАТЕГОРИЯ</label>
+                <input id="category-input" class="text-input" type="text" maxlength="100"
+                       list="category-options" placeholder="Категория" spellcheck="false">
+                <datalist id="category-options"></datalist>
+            </div>
+            <div class="field-group">
+                <label class="field-label" for="login-input">ЛОГИН</label>
+                <input id="login-input" class="text-input" type="text" maxlength="300"
+                       placeholder="you@example.com" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field-group">
+                <label class="field-label" for="password-input">ПАРОЛЬ</label>
+                <div class="password-row">
+                    <div class="password-pane">
+                        <input id="password-input" class="text-input" type="password" maxlength="500"
+                               placeholder="Пароль" autocomplete="off" spellcheck="false">
+                        <input id="password-plain" class="text-input" type="text" maxlength="500"
+                               placeholder="Пароль" autocomplete="off" spellcheck="false"
+                               aria-label="Пароль открытым текстом" hidden>
+                    </div>
+                    <button id="eye-btn" class="icon-button" type="button"
+                            title="Показать пароль" aria-label="Показать или скрыть пароль">
+                        <svg class="icon" aria-hidden="true"><use href="#i-eye"></use></svg>
+                    </button>
+                    <select id="length-select" class="select-input length-select"
+                            aria-label="Длина генерируемого пароля"
+                            title="Длина генерируемого пароля"></select>
+                    <button id="generate-btn" class="icon-button" type="button"
+                            title="Сгенерировать пароль" aria-label="Сгенерировать пароль">
+                        <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+                    </button>
+                    <button id="copy-btn" class="icon-button" type="button"
+                            title="Копировать пароль" aria-label="Копировать пароль">
+                        <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                    </button>
+                </div>
+                <div class="hibp-row">
+                    <button id="hibp-btn" class="button" type="button"
+                            title="Проверить пароль по базе Have I Been Pwned (передаются только 5 символов SHA-1)"
+                            aria-label="Проверить пароль в Have I Been Pwned">Проверить пароль</button>
+                    <span id="hibp-label" class="hibp-label muted-small" role="status" aria-live="polite"></span>
+                </div>
+            </div>
+
+            <div class="editor-actions">
+                <button id="save-btn" class="button primary-button" type="submit">
+                    <svg class="icon" aria-hidden="true"><use href="#i-save"></use></svg>Сохранить
+                </button>
+                <button id="delete-btn" class="button danger-button" type="button">
+                    <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>Удалить
+                </button>
+            </div>
+        </form>
+    </main>
+
+    <footer class="status-bar">
+        <button id="corrupted-btn" class="button danger-button" type="button" hidden></button>
+        <span id="db-path" class="status-label db-path"></span>
+        <span id="status-label" class="status-label" role="status" aria-live="polite">Готово</span>
+    </footer>
+</div>
+
+<dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
+    <form method="dialog" class="dialog-form">
+        <h2 id="confirm-title" class="dialog-title">Подтверждение</h2>
+        <p id="confirm-message" class="dialog-message"></p>
+        <div class="dialog-actions">
+            <button id="confirm-cancel" class="button" type="submit" value="cancel">Отмена</button>
+            <button id="confirm-ok" class="button danger-button" type="submit" value="ok">Удалить</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="unsaved-dialog" class="dialog" aria-labelledby="unsaved-title">
+    <form method="dialog" class="dialog-form">
+        <h2 id="unsaved-title" class="dialog-title">Несохранённые изменения</h2>
+        <p class="dialog-message">В текущей записи есть несохранённые изменения.</p>
+        <div class="dialog-actions">
+            <button class="button" type="submit" value="cancel">Отмена</button>
+            <button class="button" type="submit" value="discard">Не сохранять</button>
+            <button class="button primary-button" type="submit" value="save">Сохранить</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="change-password-dialog" class="dialog dialog-wide" aria-labelledby="change-title">
+    <form id="change-password-form" class="dialog-form" novalidate autocomplete="off">
+        <h2 id="change-title" class="dialog-title">Смена мастер-пароля</h2>
+        <p class="dialog-message">Все записи будут расшифрованы старым ключом и зашифрованы новым.
+            Операция выполняется одной транзакцией.</p>
+        <div class="field-group">
+            <label class="field-label" for="current-password-input">ТЕКУЩИЙ ПАРОЛЬ</label>
+            <input id="current-password-input" class="text-input" type="password" maxlength="128"
+                   autocomplete="off" spellcheck="false" placeholder="Текущий мастер-пароль">
+        </div>
+        <div class="field-group">
+            <label class="field-label" for="new-password-input">НОВЫЙ ПАРОЛЬ</label>
+            <input id="new-password-input" class="text-input" type="password" maxlength="128"
+                   autocomplete="off" spellcheck="false" placeholder="Новый мастер-пароль">
+        </div>
+        <div class="field-group">
+            <label class="field-label" for="confirm-password-input">ПОДТВЕРЖДЕНИЕ</label>
+            <input id="confirm-password-input" class="text-input" type="password" maxlength="128"
+                   autocomplete="off" spellcheck="false" placeholder="Повторите новый мастер-пароль">
+        </div>
+        <div id="change-error" class="auth-error" role="alert" aria-live="polite"></div>
+        <div class="dialog-progress" id="change-progress" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <span class="muted-small">Перешифрование записей...</span>
+        </div>
+        <div class="dialog-actions">
+            <button id="change-cancel" class="button" type="button">Отмена</button>
+            <button id="change-apply" class="button primary-button" type="submit">Сменить пароль</button>
+        </div>
+    </form>
+</dialog>
+
+<script src="../shared/password-policy.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
