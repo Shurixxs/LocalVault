@@ -9,17 +9,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
-/**
- * Простой аудит-журнал событий безопасности.
- *
- * <p>Файл {@code security.log} создаётся рядом с {@code vault.db}. В журнал
- * попадают только факты успешного/неуспешного входа и служебные события;
- * мастер-пароль, производный ключ и пароли записей туда не записываются.</p>
- *
- * <p>Запись выполняется через {@link Files#writeString(Path, CharSequence,
- * java.nio.charset.Charset, java.nio.file.OpenOption...)} с
- * {@link StandardOpenOption#APPEND}, поэтому журнал не перезаписывается.</p>
- */
+// Пишет события входа в security.log рядом с vault.db; пароли и ключи не логируются.
 public final class SecurityLogger {
 
     private static final DateTimeFormatter TIMESTAMP =
