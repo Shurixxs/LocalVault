@@ -45,6 +45,7 @@ public class DatabaseManager implements AutoCloseable {
     private Connection connection;
     private SecretKey key;
 
+    // 1. Открывает SQLite-базу и создаёт схему.
     public DatabaseManager(Path databasePath) throws SQLException {
         this.databasePath = databasePath.toAbsolutePath();
         Path parent = this.databasePath.getParent();
@@ -68,6 +69,7 @@ public class DatabaseManager implements AutoCloseable {
     }
 
     // Открывает ~/.localvault/vault.db; путь можно переопределить через -Dlocalvault.db.
+    // 2. Открывает базу по умолчанию.
     public static DatabaseManager openDefault() throws SQLException {
         String customPath = System.getProperty("localvault.db");
         Path path = (customPath == null || customPath.isBlank())
@@ -76,6 +78,7 @@ public class DatabaseManager implements AutoCloseable {
         return new DatabaseManager(path);
     }
 
+    // 3. Создаёт таблицы meta и entries.
     private void createSchema() throws SQLException {
         try (Statement statement = connection.createStatement()) {
             statement.execute("""
@@ -100,6 +103,7 @@ public class DatabaseManager implements AutoCloseable {
     }
 
     // Миграция старых баз: колонка category появилась позже и хранит шифротекст.
+    // 4. Добавляет колонку category в старые базы.
     private void ensureCategoryColumn() throws SQLException {
         boolean present = false;
         try (Statement statement = connection.createStatement();
@@ -119,11 +123,13 @@ public class DatabaseManager implements AutoCloseable {
         }
     }
 
+    // 5. Проверяет, создано ли хранилище.
     public boolean isInitialized() throws SQLException {
         return readMeta(META_SALT) != null;
     }
 
     // Создаёт хранилище и сохраняет соль, итерации и verifier.
+    // 6. Создаёт хранилище: соль, ключ и verifier.
     public void createVault(char[] masterPassword) throws SQLException {
         if (isInitialized()) {
             throw new IllegalStateException("Хранилище уже создано");
@@ -154,6 +160,7 @@ public class DatabaseManager implements AutoCloseable {
     }
 
     // Проверяет мастер-пароль по GCM-тегу verifier.
+    // 7. Проверяет мастер-пароль и разблокирует хранилище.
     public boolean unlock(char[] masterPassword) throws SQLException {
         String saltBase64 = readMeta(META_SALT);
         String iterationsText = readMeta(META_ITERATIONS);
@@ -198,6 +205,7 @@ public class DatabaseManager implements AutoCloseable {
         return true;
     }
 
+    // 8. Читает и расшифровывает все записи.
     public List<Entry> loadEntries() throws SQLException {
         SecretKey currentKey = requireKey();
         List<Entry> result = new ArrayList<>();
@@ -224,10 +232,12 @@ public class DatabaseManager implements AutoCloseable {
         return result;
     }
 
+    // 9. Добавляет запись в категорию по умолчанию.
     public long insertEntry(String title, String login, String password) throws SQLException {
         return insertEntry(title, login, password, DEFAULT_CATEGORY);
     }
 
+    // 10. Добавляет запись с указанной категорией.
     public long insertEntry(String title, String login, String password, String category)
             throws SQLException {
         SecretKey currentKey = requireKey();
@@ -257,11 +267,13 @@ public class DatabaseManager implements AutoCloseable {
         throw new SQLException("SQLite не вернул идентификатор новой записи");
     }
 
+    // 11. Обновляет запись в категории по умолчанию.
     public boolean updateEntry(long id, String title, String login, String password)
             throws SQLException {
         return updateEntry(id, title, login, password, DEFAULT_CATEGORY);
     }
 
+    // 12. Обновляет запись с указанной категорией.
     public boolean updateEntry(long id, String title, String login, String password,
                                String category) throws SQLException {
         SecretKey currentKey = requireKey();
@@ -283,6 +295,7 @@ public class DatabaseManager implements AutoCloseable {
         }
     }
 
+    // 13. Удаляет запись по id.
     public boolean deleteEntry(long id) throws SQLException {
         requireKey();
         try (PreparedStatement statement =
@@ -292,22 +305,24 @@ public class DatabaseManager implements AutoCloseable {
         }
     }
 
+    // 14. Возвращает путь к файлу базы.
     public Path getDatabasePath() {
         return databasePath;
     }
 
-    /** Журнал аудита лежит рядом с базой, но не внутри неё. */
+    // 15. Возвращает путь к security.log рядом с базой.
     public Path getSecurityLogPath() {
         return databasePath.resolveSibling("security.log");
     }
 
-    /** Приводит пустую/пробельную категорию к значению по умолчанию. */
+    // 16. Приводит пустую категорию к значению по умолчанию.
     public static String normalizeCategory(String category) {
         return category == null || category.isBlank()
                 ? DEFAULT_CATEGORY
                 : category.trim();
     }
 
+    // 17. Возвращает ключ или сообщает, что хранилище заблокировано.
     private SecretKey requireKey() {
         if (key == null) {
             throw new IllegalStateException("Хранилище заблокировано");
@@ -316,6 +331,7 @@ public class DatabaseManager implements AutoCloseable {
     }
 
     // На POSIX ограничивает доступ владельцем; на Windows молча пропускается.
+    // 18. Ограничивает права доступа на POSIX-системах.
     private static void restrictPermissions(Path path, String permissions) {
         try {
             if (Files.exists(path)) {
@@ -326,6 +342,7 @@ public class DatabaseManager implements AutoCloseable {
         }
     }
 
+    // 19. Читает значение из таблицы meta.
     private String readMeta(String metaKey) throws SQLException {
         try (PreparedStatement statement =
                      connection.prepareStatement("SELECT value FROM meta WHERE key = ?")) {
@@ -336,6 +353,7 @@ public class DatabaseManager implements AutoCloseable {
         }
     }
 
+    // 20. Записывает значение в meta.
     private void writeMeta(String metaKey, String value) throws SQLException {
         String sql = """
                 INSERT INTO meta (key, value) VALUES (?, ?)
@@ -348,6 +366,7 @@ public class DatabaseManager implements AutoCloseable {
         }
     }
 
+    // 21. Забывает ключ и закрывает соединение.
     @Override
     public void close() {
         key = null;
@@ -365,14 +384,40 @@ public class DatabaseManager implements AutoCloseable {
     // Запись в расшифрованном виде; существует только в памяти.
     public record Entry(long id, String title, String login, String password, String category) {
 
+        // 22. Нормализует категорию при создании записи.
         public Entry {
             category = normalizeCategory(category);
         }
 
-        /** Не выводим пароль в логи/To String случайно. */
+        // 23. Возвращает название, чтобы пароль не попал в лог.
         @Override
         public String toString() {
             return title;
         }
     }
 }
+
+//Функция	Что делает
+//1. DatabaseManager(path)	Открывает SQLite-базу и создаёт схему.
+//2. openDefault()	Открывает базу по умолчанию.
+//3. createSchema()	Создаёт таблицы meta и entries.
+//4. ensureCategoryColumn()	Добавляет колонку category в старые базы.
+//5. isInitialized()	Проверяет, создано ли хранилище.
+//6. createVault(masterPassword)	Создаёт хранилище: соль, ключ и verifier.
+//7. unlock(masterPassword)	Проверяет мастер-пароль и разблокирует хранилище.
+//8. loadEntries()	Читает и расшифровывает все записи.
+//9. insertEntry(title, login, password)	Добавляет запись в категорию по умолчанию.
+//10. insertEntry(title, login, password, category)	Добавляет запись с указанной категорией.
+//11. updateEntry(id, title, login, password)	Обновляет запись в категории по умолчанию.
+//12. updateEntry(id, title, login, password, category)	Обновляет запись с указанной категорией.
+//13. deleteEntry(id)	Удаляет запись по id.
+//14. getDatabasePath()	Возвращает путь к файлу базы.
+//15. getSecurityLogPath()	Возвращает путь к security.log рядом с базой.
+//16. normalizeCategory(category)	Приводит пустую категорию к значению по умолчанию.
+//17. requireKey()	Возвращает ключ или сообщает, что хранилище заблокировано.
+//18. restrictPermissions(path, permissions)	Ограничивает права доступа на POSIX-системах.
+//19. readMeta(key)	Читает значение из таблицы meta.
+//20. writeMeta(key, value)	Записывает значение в meta.
+//21. close()	Забывает ключ и закрывает соединение.
+//22. Entry(...)	Нормализует категорию при создании записи.
+//23. Entry.toString()	Возвращает название, чтобы пароль не попал в лог.

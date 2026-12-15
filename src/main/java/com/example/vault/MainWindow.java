@@ -96,6 +96,7 @@ public class MainWindow extends Stage {
     private boolean lightTheme;
     private boolean passwordVisible;
 
+    // 1. Создаёт главное окно и загружает записи.
     public MainWindow(DatabaseManager database) {
         this.database = database;
         this.lightTheme = Main.isLightTheme();
@@ -130,6 +131,7 @@ public class MainWindow extends Stage {
         centerOnScreen();
     }
 
+    // 2. Плавно показывает окно после открытия.
     private void playFadeIn() {
         if (getScene() == null) {
             return;
@@ -142,6 +144,7 @@ public class MainWindow extends Stage {
         fade.play();
     }
 
+    // 3. Собирает корневой BorderPane.
     private BorderPane buildRoot() {
         BorderPane root = new BorderPane();
         root.getStyleClass().add("app-root");
@@ -156,6 +159,7 @@ public class MainWindow extends Stage {
         return root;
     }
 
+    // 4. Создаёт левую панель со списком и поиском.
     private VBox buildSidebar() {
         VBox sidebar = new VBox(12);
         sidebar.getStyleClass().add("sidebar");
@@ -211,6 +215,7 @@ public class MainWindow extends Stage {
         return sidebar;
     }
 
+    // 5. Создаёт поле поиска с иконкой.
     private StackPane buildSearchBox() {
         searchField.setPromptText("Поиск");
         searchField.getStyleClass().add("search-field");
@@ -243,12 +248,14 @@ public class MainWindow extends Stage {
         return box;
     }
 
+    // 6. Настраивает кнопку темы.
     private void configureThemeButton() {
         themeButton.getStyleClass().add("icon-button");
         updateThemeButton();
         themeButton.setOnAction(event -> toggleTheme());
     }
 
+    // 7. Обновляет иконку и подсказку кнопки темы.
     private void updateThemeButton() {
         themeButton.setGraphic(Icons.icon(lightTheme ? Icons.MOON : Icons.SUN, 16));
         themeButton.setTooltip(new Tooltip(lightTheme
@@ -256,6 +263,7 @@ public class MainWindow extends Stage {
                 : "Переключить на светлую тему"));
     }
 
+    // 8. Переключает светлую и тёмную темы.
     private void toggleTheme() {
         lightTheme = !lightTheme;
         Main.setLightTheme(lightTheme);
@@ -264,6 +272,7 @@ public class MainWindow extends Stage {
         info(lightTheme ? "Включена светлая тема." : "Включена тёмная тема.");
     }
 
+    // 9. Применяет выбранную таблицу стилей.
     private void applyTheme() {
         Scene scene = getScene();
         if (scene == null) {
@@ -275,6 +284,7 @@ public class MainWindow extends Stage {
                 : Main.darkStylesheetUrl());
     }
 
+    // 10. Создаёт правую панель редактора.
     private VBox buildEditor() {
         VBox editor = new VBox(16);
         editor.getStyleClass().add("editor");
@@ -333,6 +343,7 @@ public class MainWindow extends Stage {
         return editor;
     }
 
+    // 11. Создаёт строку с паролем и кнопками.
     private HBox buildPasswordRow() {
         HBox row = new HBox(8);
         row.setAlignment(Pos.CENTER_LEFT);
@@ -372,6 +383,7 @@ public class MainWindow extends Stage {
         return row;
     }
 
+    // 12. Показывает или скрывает пароль.
     private void togglePassword() {
         passwordVisible = !passwordVisible;
         updatePasswordView();
@@ -381,6 +393,7 @@ public class MainWindow extends Stage {
         target.positionCaret(target.getText().length());
     }
 
+    // 13. Обновляет видимость полей и иконку глаза.
     private void updatePasswordView() {
         passwordField.setVisible(!passwordVisible);
         passwordField.setManaged(!passwordVisible);
@@ -391,6 +404,7 @@ public class MainWindow extends Stage {
                 passwordVisible ? "Скрыть пароль" : "Показать пароль"));
     }
 
+    // 14. Скрывает пароль, если он был показан.
     private void hidePassword() {
         if (passwordVisible) {
             passwordVisible = false;
@@ -398,6 +412,7 @@ public class MainWindow extends Stage {
         }
     }
 
+    // 15. Создаёт строку проверки HIBP.
     private HBox buildHibpRow() {
         hibpBtn.setTooltip(new Tooltip(
                 "Проверить пароль по базе Have I Been Pwned (передаются только 5 символов SHA-1)"));
@@ -412,6 +427,7 @@ public class MainWindow extends Stage {
         return row;
     }
 
+    // 16. Создаёт подпись и поле ввода.
     private VBox fieldGroup(String labelText, Node control) {
         Label label = new Label(labelText);
         label.getStyleClass().add("field-label");
@@ -420,6 +436,7 @@ public class MainWindow extends Stage {
         return group;
     }
 
+    // 17. Создаёт нижнюю строку состояния.
     private HBox buildStatusBar() {
         String path = database.getDatabasePath().toString();
         Label dbLabel = new Label(path);
@@ -437,6 +454,7 @@ public class MainWindow extends Stage {
         return bar;
     }
 
+    // 18. Назначает горячие клавиши Ctrl+N/S/F.
     private void installShortcuts(Scene scene) {
         scene.getAccelerators().put(
                 new KeyCodeCombination(KeyCode.N, KeyCombination.SHORTCUT_DOWN),
@@ -449,6 +467,7 @@ public class MainWindow extends Stage {
                 searchField::requestFocus);
     }
 
+    // 19. Создаёт кнопку с иконкой и подсказкой.
     private Button iconButton(String iconPath, String tooltipText) {
         Button button = new Button();
         button.setGraphic(Icons.icon(iconPath, 16));
@@ -457,6 +476,7 @@ public class MainWindow extends Stage {
         return button;
     }
 
+    // 20. Применяет фильтр по тексту и категории.
     private void applyFilter(String query) {
         String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         String selectedCategory = catFilter.getValue();
@@ -478,7 +498,7 @@ public class MainWindow extends Stage {
         updateCount();
     }
 
-    // Обновляет категории в фильтре и редакторе.
+    // 21. Обновляет категории в фильтре и редакторе.
     private void refreshCategories() {
         String filterValue = catFilter.getValue();
         String editorValue = categoryBox.getEditor().getText();
@@ -505,6 +525,7 @@ public class MainWindow extends Stage {
         }
     }
 
+    // 22. Добавляет категорию, если её ещё нет.
     private static void addCategoryIfAbsent(List<String> categories, String category) {
         String normalized = DatabaseManager.normalizeCategory(category);
         if (!categories.contains(normalized)) {
@@ -512,6 +533,7 @@ public class MainWindow extends Stage {
         }
     }
 
+    // 23. Обновляет счётчик и подсказку списка.
     private void updateCount() {
         int visible = shownEntries.size();
         int total = entries.size();
@@ -519,6 +541,7 @@ public class MainWindow extends Stage {
         emptyLabel.setText(entries.isEmpty() ? "Записей пока нет" : "Ничего не найдено");
     }
 
+    // 24. Загружает записи и выбирает нужную.
     private void loadEntries(long selectId) {
         try {
             List<DatabaseManager.Entry> loaded = database.loadEntries();
@@ -556,6 +579,7 @@ public class MainWindow extends Stage {
         }
     }
 
+    // 25. Ищет запись по id.
     private DatabaseManager.Entry findById(long id) {
         for (DatabaseManager.Entry entry : entries) {
             if (entry.id() == id) {
@@ -565,6 +589,7 @@ public class MainWindow extends Stage {
         return null;
     }
 
+    // 26. Выделяет запись в списке.
     private void selectEntry(long id) {
         DatabaseManager.Entry target = findById(id);
         if (target == null) {
@@ -575,6 +600,7 @@ public class MainWindow extends Stage {
         entryList.scrollTo(target);
     }
 
+    // 27. Очищает форму для новой записи.
     private void startNewEntry() {
         entryList.getSelectionModel().clearSelection();
         editingId = -1L;
@@ -590,6 +616,7 @@ public class MainWindow extends Stage {
         titleField.requestFocus();
     }
 
+    // 28. Показывает выбранную запись в форме.
     private void showEntry(DatabaseManager.Entry entry) {
         editingId = entry.id();
         titleField.setText(entry.title());
@@ -603,6 +630,7 @@ public class MainWindow extends Stage {
         deleteButton.setDisable(false);
     }
 
+    // 29. Возвращает категорию из редактора или списка.
     private String currentCategory() {
         String editorText = categoryBox.getEditor().getText();
         if (editorText != null && !editorText.isBlank()) {
@@ -611,6 +639,7 @@ public class MainWindow extends Stage {
         return DatabaseManager.normalizeCategory(categoryBox.getValue());
     }
 
+    // 30. Проверяет поля и сохраняет запись.
     private void saveEntry() {
         String title = titleField.getText().trim();
         String login = loginField.getText().trim();
@@ -648,6 +677,7 @@ public class MainWindow extends Stage {
         }
     }
 
+    // 31. Подтверждает и удаляет запись.
     private void deleteEntry() {
         DatabaseManager.Entry selected = entryList.getSelectionModel().getSelectedItem();
         if (selected == null) {
@@ -688,6 +718,7 @@ public class MainWindow extends Stage {
         }
     }
 
+    // 32. Генерирует пароль выбранной длины.
     private void generatePassword() {
         int length = lengthBox.getValue() == null ? 20 : lengthBox.getValue();
         String password = CryptoUtils.generatePassword(length);
@@ -698,6 +729,7 @@ public class MainWindow extends Stage {
         info("Пароль сгенерирован: " + length + " символов.");
     }
 
+    // 33. Копирует пароль в буфер обмена.
     private void copyPassword() {
         String password = passwordField.getText();
         if (password == null || password.isEmpty()) {
@@ -710,7 +742,7 @@ public class MainWindow extends Stage {
         info("Пароль скопирован в буфер обмена.");
     }
 
-    // HIBP k-anonymity: наружу уходят только первые 5 символов SHA-1.
+    // 34. Проверяет пароль через HIBP: наружу уходят только первые 5 символов SHA-1.
     private void checkPasswordLeak() {
         String password = passwordField.getText();
         if (password == null || password.isEmpty()) {
@@ -761,6 +793,7 @@ public class MainWindow extends Stage {
                 }));
     }
 
+    // 35. Сбрасывает результат проверки HIBP.
     private void clearHibp() {
         hibpRequestId++;
         hibpBtn.setDisable(false);
@@ -768,12 +801,14 @@ public class MainWindow extends Stage {
         hibpLabel.getStyleClass().removeAll("hibp-warning", "hibp-safe", "muted-small");
     }
 
+    // 36. Показывает сообщение HIBP с нужным стилем.
     private void setHibp(String message, String styleClass) {
         hibpLabel.setText(message);
         hibpLabel.getStyleClass().removeAll("hibp-warning", "hibp-safe", "muted-small");
         hibpLabel.getStyleClass().add(styleClass);
     }
 
+    // 37. Считает SHA-1 в верхнем hex.
     private static String sha1Hex(String value) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-1");
@@ -784,6 +819,7 @@ public class MainWindow extends Stage {
         }
     }
 
+    // 38. Считает количество утечек в ответе HIBP.
     private static long countLeaks(String body, String suffix) {
         if (body == null || body.isEmpty()) {
             return 0L;
@@ -806,6 +842,7 @@ public class MainWindow extends Stage {
         return total;
     }
 
+    // 39. Достаёт самую глубокую причину ошибки.
     private static String rootCause(Throwable error) {
         Throwable current = error;
         while (current.getCause() != null) {
@@ -817,11 +854,13 @@ public class MainWindow extends Stage {
                 : message;
     }
 
+    // 40. Показывает обычный статус.
     private void info(String message) {
         statusLabel.getStyleClass().remove("status-error");
         statusLabel.setText(message);
     }
 
+    // 41. Показывает статус с ошибкой.
     private void error(String message) {
         if (!statusLabel.getStyleClass().contains("status-error")) {
             statusLabel.getStyleClass().add("status-error");
@@ -829,6 +868,7 @@ public class MainWindow extends Stage {
         statusLabel.setText(message);
     }
 
+    // 42. Достаёт текст исключения или имя класса.
     private static String messageOf(Exception exception) {
         String message = exception.getMessage();
         return message == null || message.isBlank()
@@ -844,6 +884,7 @@ public class MainWindow extends Stage {
         private final Label categoryLabel = new Label();
         private final VBox content = new VBox(2, titleLabel, loginLabel, categoryLabel);
 
+        // 43. Создаёт ячейку списка.
         private EntryListCell() {
             titleLabel.getStyleClass().add("entry-title");
             loginLabel.getStyleClass().add("entry-login");
@@ -854,6 +895,7 @@ public class MainWindow extends Stage {
             content.setFillWidth(true);
         }
 
+        // 44. Заполняет ячейку данными записи.
         @Override
         protected void updateItem(DatabaseManager.Entry entry, boolean empty) {
             super.updateItem(entry, empty);
@@ -881,3 +923,49 @@ public class MainWindow extends Stage {
         }
     }
 }
+
+//Функция	Что делает
+//1. MainWindow(database)	Создаёт главное окно и загружает записи.
+//2. playFadeIn()	Плавно показывает окно после открытия.
+//3. buildRoot()	Собирает корневой BorderPane.
+//4. buildSidebar()	Создаёт левую панель со списком и поиском.
+//5. buildSearchBox()	Создаёт поле поиска с иконкой.
+//6. configureThemeButton()	Настраивает кнопку темы.
+//7. updateThemeButton()	Обновляет иконку и подсказку кнопки темы.
+//8. toggleTheme()	Переключает светлую и тёмную темы.
+//9. applyTheme()	Применяет выбранную таблицу стилей.
+//10. buildEditor()	Создаёт правую панель редактора.
+//11. buildPasswordRow()	Создаёт строку с паролем и кнопками.
+//12. togglePassword()	Показывает или скрывает пароль.
+//13. updatePasswordView()	Обновляет видимость полей и иконку глаза.
+//14. hidePassword()	Скрывает пароль, если он был показан.
+//15. buildHibpRow()	Создаёт строку проверки HIBP.
+//16. fieldGroup(labelText, control)	Создаёт подпись и поле ввода.
+//17. buildStatusBar()	Создаёт нижнюю строку состояния.
+//18. installShortcuts(scene)	Назначает горячие клавиши Ctrl+N/S/F.
+//19. iconButton(iconPath, tooltipText)	Создаёт кнопку с иконкой и подсказкой.
+//20. applyFilter(query)	Применяет фильтр по тексту и категории.
+//21. refreshCategories()	Обновляет категории в фильтре и редакторе.
+//22. addCategoryIfAbsent(categories, category)	Добавляет категорию, если её ещё нет.
+//23. updateCount()	Обновляет счётчик и подсказку списка.
+//24. loadEntries(selectId)	Загружает записи и выбирает нужную.
+//25. findById(id)	Ищет запись по id.
+//26. selectEntry(id)	Выделяет запись в списке.
+//27. startNewEntry()	Очищает форму для новой записи.
+//28. showEntry(entry)	Показывает выбранную запись в форме.
+//29. currentCategory()	Возвращает категорию из редактора или списка.
+//30. saveEntry()	Проверяет поля и сохраняет запись.
+//31. deleteEntry()	Подтверждает и удаляет запись.
+//32. generatePassword()	Генерирует пароль выбранной длины.
+//33. copyPassword()	Копирует пароль в буфер обмена.
+//34. checkPasswordLeak()	Проверяет пароль через HIBP по k-anonymity.
+//35. clearHibp()	Сбрасывает результат проверки HIBP.
+//36. setHibp(message, styleClass)	Показывает сообщение HIBP с нужным стилем.
+//37. sha1Hex(value)	Считает SHA-1 в верхнем hex.
+//38. countLeaks(body, suffix)	Считает количество утечек в ответе HIBP.
+//39. rootCause(error)	Достаёт самую глубокую причину ошибки.
+//40. info(message)	Показывает обычный статус.
+//41. error(message)	Показывает статус с ошибкой.
+//42. messageOf(exception)	Достаёт текст исключения или имя класса.
+//43. EntryListCell()	Создаёт ячейку списка.
+//44. updateItem(entry, empty)	Заполняет ячейку данными записи.

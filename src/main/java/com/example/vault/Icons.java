@@ -58,9 +58,11 @@ public final class Icons {
     public static final String MOON =
             "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z";
 
+    // 1. Приватный конструктор: класс только со статическими методами.
     private Icons() {
     }
 
+    // 2. Создаёт SVG-иконку нужного размера.
     public static Group icon(String pathData, double size) {
         SVGPath path = new SVGPath();
         path.setContent(pathData);
@@ -74,3 +76,7 @@ public final class Icons {
         return new Group(path);
     }
 }
+
+//Функция	Что делает
+//1. Icons()	Приватный конструктор: класс только со статическими методами.
+//2. icon(pathData, size)	Создаёт SVG-иконку и масштабирует её от сетки 24×24.

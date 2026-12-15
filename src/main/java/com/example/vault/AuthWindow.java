@@ -32,6 +32,7 @@ public class AuthWindow extends Stage {
 
     private boolean authenticated;
 
+    // 1. Создаёт окно входа и настраивает сцену.
     public AuthWindow(DatabaseManager database, boolean firstRun) {
         this.database = database;
         this.firstRun = firstRun;
@@ -52,6 +53,7 @@ public class AuthWindow extends Stage {
         setOnShown(event -> passwordField.requestFocus());
     }
 
+    // 2. Собирает содержимое окна.
     private VBox buildContent() {
         VBox root = new VBox();
         root.getStyleClass().add("auth-root");
@@ -114,12 +116,14 @@ public class AuthWindow extends Stage {
         return root;
     }
 
+    // 3. Создаёт подпись и поле ввода.
     private VBox fieldGroup(String labelText, Node control) {
         Label label = new Label(labelText);
         label.getStyleClass().add("field-label");
         return new VBox(6, label, control);
     }
 
+    // 4. Обрабатывает Enter и Esc.
     private void handleKeyPressed(KeyEvent event) {
         if (event.getCode() == KeyCode.ENTER) {
             event.consume();
@@ -130,6 +134,7 @@ public class AuthWindow extends Stage {
         }
     }
 
+    // 5. Проверяет пароль и создаёт или разблокирует хранилище.
     private void submit() {
         errorLabel.setText("");
 
@@ -192,7 +197,7 @@ public class AuthWindow extends Stage {
         }
     }
 
-    // Сравнивает пароль со списком запрещённых без создания String.
+    // 6. Проверяет пароль по списку запрещённых значений.
     private static boolean isForbiddenPassword(char[] password) {
         for (String weak : WEAK_PASSWORDS) {
             if (password.length != weak.length()) {
@@ -212,10 +217,12 @@ public class AuthWindow extends Stage {
         return false;
     }
 
+    // 7. Показывает сообщение об ошибке.
     private void showError(String message) {
         errorLabel.setText(message);
     }
 
+    // 8. Достаёт текст исключения или запасное сообщение.
     private static String messageOf(Exception exception) {
         String message = exception.getMessage();
         return message == null || message.isBlank()
@@ -223,7 +230,19 @@ public class AuthWindow extends Stage {
                 : message;
     }
 
+    // 9. Возвращает результат входа.
     public boolean isAuthenticated() {
         return authenticated;
     }
 }
+
+//Функция	Что делает
+//1. AuthWindow(database, firstRun)	Создаёт окно входа и настраивает сцену.
+//2. buildContent()	Собирает содержимое окна.
+//3. fieldGroup(labelText, control)	Создаёт подпись и поле ввода.
+//4. handleKeyPressed(event)	Обрабатывает Enter и Esc.
+//5. submit()	Проверяет пароль и создаёт или разблокирует хранилище.
+//6. isForbiddenPassword(password)	Проверяет пароль по списку запрещённых значений.
+//7. showError(message)	Показывает сообщение об ошибке.
+//8. messageOf(exception)	Достаёт текст исключения или запасное сообщение.
+//9. isAuthenticated()	Возвращает результат входа.

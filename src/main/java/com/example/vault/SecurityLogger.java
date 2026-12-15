@@ -17,18 +17,22 @@ public final class SecurityLogger {
 
     private final Path logFile;
 
+    // 1. Запоминает абсолютный путь к файлу журнала.
     public SecurityLogger(Path logFile) {
         this.logFile = logFile.toAbsolutePath();
     }
 
+    // 2. Записывает успешное событие.
     public void success(String details) {
         write("SUCCESS", details);
     }
 
+    // 3. Записывает неуспешное событие.
     public void failure(String details) {
         write("FAILED", details);
     }
 
+    // 4. Дописывает строку в журнал, очищая переводы строк.
     private synchronized void write(String status, String details) {
         String safeDetails = details == null ? "" : details
                 .replace('\r', ' ')
@@ -64,3 +68,9 @@ public final class SecurityLogger {
         }
     }
 }
+
+//Функция	Что делает
+//1. SecurityLogger(logFile)	Запоминает абсолютный путь к файлу журнала.
+//2. success(details)	Записывает успешное событие.
+//3. failure(details)	Записывает неуспешное событие.
+//4. write(status, details)	Дописывает строку в журнал, очищая переводы строк и ставя POSIX-права.
