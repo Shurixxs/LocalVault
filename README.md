@@ -58,7 +58,7 @@
 | Аудит | События входа пишутся в `security.log` рядом с `vault.db`, без паролей и ключей; журнал ротируется по 1 МБ × 3. |
 | HIBP | Проверка пароля по Have I Been Pwned через k-anonymity: передаются только первые 5 символов SHA-1. |
 | Горячие клавиши | `Ctrl+N` — новая запись, `Ctrl+S` — сохранить, `Ctrl+F` — поиск, `Ctrl+L` — блокировка, `Esc` в поиске — сбросить фильтр. |
-| Качество | Тесты Node (`node --test`), 29 тестов, Dependabot. |
+| Качество | Тесты Node (`node --test`), 29 тестов, GitHub Actions на Windows и Ubuntu, Dependabot. |
 | Интерфейс | Окно входа 460×540 и главное окно 1040×640, плавное появление, монохромные SVG-иконки Lucide. |
 
 ## Быстрый старт
@@ -224,7 +224,7 @@ build/icon.png
 | Fetch API | Запросы к HIBP из main-процесса |
 | node:test | Модульные тесты |
 | electron-builder 26 | Сборка NSIS-установщика для Windows |
-| Dependabot | Обновление npm-зависимостей |
+| GitHub Actions + Dependabot | CI на Windows и Ubuntu, обновление зависимостей |
 
 ## Что нового
 
@@ -234,7 +234,7 @@ build/icon.png
 - Интерфейс воспроизведён на HTML/CSS: тёмная и светлая темы, окно входа, список, редактор, диалоги, статусная строка.
 - Сохранена совместимость с `vault.db` Java-версии: схема v2, PBKDF2 600k, AES-256-GCM, AAD с `record_uuid`, миграция v1 → v2.
 - Реализованы автоблокировка, смена мастер-пароля, HIBP, автоочистка буфера, политика паролей, повреждённые записи, аудит с ротацией.
-- Добавлены 29 тестов `node:test`, `npm run check`, Dependabot и сборка установщика через `electron-builder`.
+- Добавлены 29 тестов `node:test`, `npm run check`, CI на Node 22, Dependabot и сборка установщика через `electron-builder`.
 - Ужесточена изоляция: `contextIsolation`, `sandbox`, CSP, валидация IPC-отправителя, ключ только в main-процессе.
 
 ### 1.1.0 (Java, ветка `audit-improvements`)
