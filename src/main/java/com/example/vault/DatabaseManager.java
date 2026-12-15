@@ -17,16 +17,10 @@ import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 
-/**
- * SQLite-хранилище записей.
- *
- * <p>В базе лежат только зашифрованные значения. Соль PBKDF2, число итераций и
- * проверочный блок находятся в таблице {@code meta}. Сам мастер-пароль и
- * производный от него ключ на диск не попадают.</p>
- */
+// SQLite-хранилище записей. В БД только шифротекст; соль, итерации и verifier лежат в таблице meta.
 public class DatabaseManager implements AutoCloseable {
 
-    public static final int MIN_MASTER_PASSWORD_LENGTH = 8;
+    public static final int MIN_PASSWORD_LEN = 8;
     public static final String DEFAULT_CATEGORY = "Без категории";
 
     private static final String META_SALT = "salt";
@@ -40,8 +34,7 @@ public class DatabaseManager implements AutoCloseable {
     private static final String AAD_PASSWORD = "localvault.entry.password.v1";
     private static final String AAD_CATEGORY = "localvault.entry.category.v1";
 
-    // Защита от подмены числа итераций в БД: слишком малое значение ослабляет
-    // PBKDF2, слишком большое — позволяет устроить CPU-DoS при разблокировке.
+    // Границы итераций: защита от слабого значения или CPU-DoS из БД.
     private static final int MIN_ITERATIONS = 100_000;
     private static final int MAX_ITERATIONS = 5_000_000;
 
@@ -74,10 +67,7 @@ public class DatabaseManager implements AutoCloseable {
         createSchema();
     }
 
-    /**
-     * Открывает стандартную базу в {@code ~/.localvault/vault.db}.
-     * Путь можно переопределить системным свойством {@code -Dlocalvault.db=...}.
-     */
+    // Открывает ~/.localvault/vault.db; путь можно переопределить через -Dlocalvault.db.
     public static DatabaseManager openDefault() throws SQLException {
         String customPath = System.getProperty("localvault.db");
         Path path = (customPath == null || customPath.isBlank())
@@ -109,11 +99,7 @@ public class DatabaseManager implements AutoCloseable {
         ensureCategoryColumn();
     }
 
-    /**
-     * Миграция существующей базы: в старых версиях колонки category не было.
-     * Значение хранится зашифрованным, поэтому тип BLOB. Для старых записей
-     * category останется NULL и будет показана как «Без категории».
-     */
+    // Миграция старых баз: колонка category появилась позже и хранит шифротекст.
     private void ensureCategoryColumn() throws SQLException {
         boolean present = false;
         try (Statement statement = connection.createStatement();
@@ -137,17 +123,14 @@ public class DatabaseManager implements AutoCloseable {
         return readMeta(META_SALT) != null;
     }
 
-    /**
-     * Создаёт новое хранилище: генерирует соль, выводит ключ и сохраняет
-     * проверочный блок. После успешного вызова хранилище разблокировано.
-     */
+    // Создаёт хранилище и сохраняет соль, итерации и verifier.
     public void createVault(char[] masterPassword) throws SQLException {
         if (isInitialized()) {
             throw new IllegalStateException("Хранилище уже создано");
         }
-        if (masterPassword == null || masterPassword.length < MIN_MASTER_PASSWORD_LENGTH) {
+        if (masterPassword == null || masterPassword.length < MIN_PASSWORD_LEN) {
             throw new IllegalArgumentException(
-                    "Мастер-пароль должен содержать минимум " + MIN_MASTER_PASSWORD_LENGTH + " символов");
+                    "Мастер-пароль должен содержать минимум " + MIN_PASSWORD_LEN + " символов");
         }
 
         byte[] salt = CryptoUtils.randomBytes(CryptoUtils.SALT_LENGTH);
@@ -170,10 +153,7 @@ public class DatabaseManager implements AutoCloseable {
         }
     }
 
-    /**
-     * Проверяет мастер-пароль и оставляет хранилище разблокированным.
-     * Неверный пароль определяется по тегу GCM проверочного блока.
-     */
+    // Проверяет мастер-пароль по GCM-тегу verifier.
     public boolean unlock(char[] masterPassword) throws SQLException {
         String saltBase64 = readMeta(META_SALT);
         String iterationsText = readMeta(META_ITERATIONS);
@@ -335,10 +315,7 @@ public class DatabaseManager implements AutoCloseable {
         return key;
     }
 
-    /**
-     * На POSIX-системах ограничивает доступ к каталогу/файлу владельцем.
-     * Windows не поддерживает POSIX-атрибуты — вызов молча пропускается.
-     */
+    // На POSIX ограничивает доступ владельцем; на Windows молча пропускается.
     private static void restrictPermissions(Path path, String permissions) {
         try {
             if (Files.exists(path)) {
@@ -385,10 +362,7 @@ public class DatabaseManager implements AutoCloseable {
         }
     }
 
-    /**
-     * Запись в расшифрованном виде. Существует только в памяти, пока хранилище
-     * разблокировано.
-     */
+    // Запись в расшифрованном виде; существует только в памяти.
     public record Entry(long id, String title, String login, String password, String category) {
 
         public Entry {

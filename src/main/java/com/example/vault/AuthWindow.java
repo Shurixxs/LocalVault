@@ -143,11 +143,11 @@ public class AuthWindow extends Stage {
 
         try {
             if (firstRun) {
-                if (password.length < DatabaseManager.MIN_MASTER_PASSWORD_LENGTH) {
+                if (password.length < DatabaseManager.MIN_PASSWORD_LEN) {
                     securityLogger.failure("Отклонён мастер-пароль короче "
-                            + DatabaseManager.MIN_MASTER_PASSWORD_LENGTH + " символов");
+                            + DatabaseManager.MIN_PASSWORD_LEN + " символов");
                     showError("Мастер-пароль должен быть не короче "
-                            + DatabaseManager.MIN_MASTER_PASSWORD_LENGTH + " символов.");
+                            + DatabaseManager.MIN_PASSWORD_LEN + " символов.");
                     passwordField.requestFocus();
                     return;
                 }
