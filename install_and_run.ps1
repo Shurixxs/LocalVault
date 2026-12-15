@@ -215,7 +215,8 @@ function Invoke-DownloadWithRetry {
     param(
         [string]$Uri,
         [string]$Destination,
-        [int]$Attempts = 3
+        [int]$Attempts = 3,
+        [int]$MinimumBytes = 1024
     )
 
     for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
@@ -229,7 +230,7 @@ function Invoke-DownloadWithRetry {
             Invoke-WebRequest -Uri $Uri -OutFile $Destination -UseBasicParsing -TimeoutSec 1800 -ErrorAction Stop
 
             # Маленький файл почти всегда означает страницу ошибки прокси.
-            if (-not (Test-Path -LiteralPath $Destination) -or (Get-Item -LiteralPath $Destination).Length -lt 1024) {
+            if (-not (Test-Path -LiteralPath $Destination) -or (Get-Item -LiteralPath $Destination).Length -lt $MinimumBytes) {
                 throw 'Сервер вернул пустой или слишком маленький файл.'
             }
             return
@@ -468,11 +469,24 @@ try {
             ('https://archive.apache.org/dist/maven/maven-3/{0}/binaries/{1}' -f $MavenVersion, $mavenFile)
         )
         $mavenZip = Join-Path $TempRoot $mavenFile
+        $mavenShaFile = $mavenZip + '.sha512'
         $downloaded = $false
 
         foreach ($mavenUrl in $mavenUrls) {
             try {
                 Invoke-DownloadWithRetry -Uri $mavenUrl -Destination $mavenZip
+                Invoke-DownloadWithRetry -Uri ($mavenUrl + '.sha512') -Destination $mavenShaFile -MinimumBytes 32
+
+                $shaText = Get-Content -LiteralPath $mavenShaFile -Raw
+                $expectedHash = ($shaText -split '\s+')[0].Trim().ToLowerInvariant()
+                if ($expectedHash -notmatch '^[0-9a-f]{128}$') {
+                    throw 'Сервер вернул некорректную контрольную сумму SHA-512 для Maven.'
+                }
+                $actualHash = (Get-FileHash -LiteralPath $mavenZip -Algorithm SHA512).Hash.ToLowerInvariant()
+                if ($actualHash -ne $expectedHash) {
+                    throw 'Контрольная сумма SHA-512 Maven не совпала. Архив повреждён или подменён.'
+                }
+                Write-Ok 'Контрольная сумма Maven проверена (SHA-512).'
                 $downloaded = $true
                 break
             } catch {

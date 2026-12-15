@@ -1,6 +1,7 @@
 package com.example.vault;
 
 import javafx.animation.FadeTransition;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -15,6 +16,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Control;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -22,11 +24,12 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -34,32 +37,47 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.concurrent.CompletionException;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Consumer;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
-// Главное окно: список записей слева, редактор справа; БД работает в FX-потоке.
+// Главное окно: список записей слева, редактор справа; БД работает на отдельном потоке.
 public class MainWindow extends Stage {
+
+    private static final Logger LOGGER = Logger.getLogger(MainWindow.class.getName());
 
     private static final String ALL_CATEGORIES = "Все категории";
     private static final List<String> BASE_CATEGORIES = List.of(
             DatabaseManager.DEFAULT_CATEGORY, "Работа", "Личное",
             "Финансы", "Почта", "Соцсети", "Другое");
 
+    private static final int DEFAULT_PASSWORD_LENGTH = 20;
+    private static final long KEEP_SELECTION = -2L;
+    private static final Duration CLIPBOARD_CLEAR_DELAY = Duration.seconds(30);
+    private static final Duration IDLE_TIMEOUT = Duration.minutes(5);
+    private static final Duration FADE_DURATION = Duration.millis(500);
+
     private final DatabaseManager database;
+    private final AppSettings settings = new AppSettings();
+    private final HibpClient hibpClient = new HibpClient();
+    private final ClipboardService clipboardService = new ClipboardService();
+    private final SecurityLogger securityLogger;
+    private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "localvault-db");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     private final ObservableList<DatabaseManager.Entry> entries = FXCollections.observableArrayList();
     private final FilteredList<DatabaseManager.Entry> shownEntries =
@@ -82,24 +100,32 @@ public class MainWindow extends Stage {
     private final Label statusLabel = new Label();
     private final Label emptyLabel = new Label("Записей пока нет");
     private final Label hibpLabel = new Label();
+    private final Button saveButton = new Button("Сохранить");
     private final Button deleteButton = new Button("Удалить");
     private final Button hibpBtn = new Button("Проверить пароль");
     private final Button themeButton = new Button();
+    private final Button lockButton = new Button();
+    private final Button changePasswordButton = new Button();
+    private final Button corruptedButton = new Button();
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(java.time.Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
+    private final PauseTransition idleTimer = new PauseTransition(IDLE_TIMEOUT);
 
     private long editingId = -1L;
     private long hibpRequestId;
     private boolean lightTheme;
     private boolean passwordVisible;
+    private boolean dirty;
+    private boolean suppressFieldEvents;
+    private boolean selectionGuard;
+    private boolean hibpPending;
+    private boolean closing;
+    private List<DatabaseManager.CorruptedEntry> corruptedEntries = List.of();
 
     // 1. Создаёт главное окно и загружает записи.
     public MainWindow(DatabaseManager database) {
         this.database = database;
-        this.lightTheme = Main.isLightTheme();
+        this.securityLogger = new SecurityLogger(database.getSecurityLogPath());
+        this.lightTheme = settings.isLightTheme();
 
         setTitle("LocalVault");
         setMinWidth(880);
@@ -110,22 +136,26 @@ public class MainWindow extends Stage {
         plainPwField.textProperty().bindBidirectional(passwordField.textProperty());
 
         Scene scene = new Scene(buildRoot(), 1040, 640);
-        scene.getStylesheets().add(Main.stylesheetUrl());
+        scene.getStylesheets().add(settings.stylesheetUrl());
         Main.applyFont(scene);
         installShortcuts(scene);
+        installActivityWatcher(scene);
         setScene(scene);
 
-        passwordField.textProperty().addListener(
-                (observable, oldValue, newValue) -> clearHibp());
+        installDirtyListeners();
+        idleTimer.setOnFinished(event -> lockNow());
 
-        setOnCloseRequest(event -> Platform.exit());
-    // Stage.show() — final: прячем содержимое до показа и запускаем FadeTransition после.
+        setOnCloseRequest(this::handleCloseRequest);
+        // Stage.show() — final: прячем содержимое до показа и запускаем FadeTransition после.
         setOnShowing(event -> {
             if (getScene() != null) {
                 getScene().getRoot().setOpacity(0.0);
             }
         });
-        setOnShown(event -> playFadeIn());
+        setOnShown(event -> {
+            playFadeIn();
+            resetIdleTimer();
+        });
 
         loadEntries(-1L);
         centerOnScreen();
@@ -136,9 +166,12 @@ public class MainWindow extends Stage {
         if (getScene() == null) {
             return;
         }
+        if (settings.isReduceMotion()) {
+            getScene().getRoot().setOpacity(1.0);
+            return;
+        }
         getScene().getRoot().setOpacity(0.0);
-        FadeTransition fade = new FadeTransition(
-                Duration.millis(500), getScene().getRoot());
+        FadeTransition fade = new FadeTransition(FADE_DURATION, getScene().getRoot());
         fade.setFromValue(0.0);
         fade.setToValue(1.0);
         fade.play();
@@ -178,8 +211,10 @@ public class MainWindow extends Stage {
         Region brandSpacer = new Region();
         HBox.setHgrow(brandSpacer, Priority.ALWAYS);
         configureThemeButton();
+        configureLockButton();
+        configureChangePasswordButton();
         HBox brand = new HBox(8, Icons.icon(Icons.LOCK, 16), appName, brandSpacer,
-                countLabel, themeButton);
+                countLabel, changePasswordButton, lockButton, themeButton);
         brand.setAlignment(Pos.CENTER_LEFT);
 
         StackPane searchBox = buildSearchBox();
@@ -193,22 +228,16 @@ public class MainWindow extends Stage {
         catFilter.setMaxWidth(Double.MAX_VALUE);
         catFilter.setPromptText(ALL_CATEGORIES);
         catFilter.setTooltip(new Tooltip("Фильтр по категории"));
+        catFilter.setAccessibleText("Фильтр по категории");
         catFilter.valueProperty().addListener(
                 (observable, oldValue, newValue) -> applyFilter(searchField.getText()));
-        VBox.setMargin(catFilter, new Insets(0, 0, 0, 0));
 
         entryList.getStyleClass().add("entry-list");
         emptyLabel.getStyleClass().add("placeholder-label");
         entryList.setPlaceholder(emptyLabel);
         entryList.setCellFactory(list -> new EntryListCell());
         entryList.getSelectionModel().selectedItemProperty().addListener(
-                (observable, oldValue, newValue) -> {
-                    if (newValue != null) {
-                        showEntry(newValue);
-                    } else {
-                        deleteButton.setDisable(true);
-                    }
-                });
+                (observable, oldValue, newValue) -> handleSelectionChange(oldValue, newValue));
         VBox.setVgrow(entryList, Priority.ALWAYS);
 
         sidebar.getChildren().addAll(brand, searchRow, catFilter, entryList);
@@ -218,6 +247,7 @@ public class MainWindow extends Stage {
     // 5. Создаёт поле поиска с иконкой.
     private StackPane buildSearchBox() {
         searchField.setPromptText("Поиск");
+        searchField.setAccessibleText("Поиск по записям");
         searchField.getStyleClass().add("search-field");
         searchField.textProperty().addListener(
                 (observable, oldValue, newValue) -> applyFilter(newValue));
@@ -255,24 +285,43 @@ public class MainWindow extends Stage {
         themeButton.setOnAction(event -> toggleTheme());
     }
 
-    // 7. Обновляет иконку и подсказку кнопки темы.
+    // 7. Настраивает кнопку блокировки.
+    private void configureLockButton() {
+        lockButton.setGraphic(Icons.icon(Icons.LOCK, 16));
+        lockButton.getStyleClass().add("icon-button");
+        lockButton.setTooltip(new Tooltip("Заблокировать (Ctrl+L)"));
+        lockButton.setAccessibleText("Заблокировать хранилище");
+        lockButton.setOnAction(event -> requestLock());
+    }
+
+    // 8. Настраивает кнопку смены мастер-пароля.
+    private void configureChangePasswordButton() {
+        changePasswordButton.setGraphic(Icons.icon(Icons.KEY, 16));
+        changePasswordButton.getStyleClass().add("icon-button");
+        changePasswordButton.setTooltip(new Tooltip("Сменить мастер-пароль"));
+        changePasswordButton.setAccessibleText("Сменить мастер-пароль");
+        changePasswordButton.setOnAction(event -> openChangePasswordDialog());
+    }
+
+    // 9. Обновляет иконку и подсказку кнопки темы.
     private void updateThemeButton() {
         themeButton.setGraphic(Icons.icon(lightTheme ? Icons.MOON : Icons.SUN, 16));
         themeButton.setTooltip(new Tooltip(lightTheme
                 ? "Переключить на тёмную тему"
                 : "Переключить на светлую тему"));
+        themeButton.setAccessibleText("Переключить тему");
     }
 
-    // 8. Переключает светлую и тёмную темы.
+    // 10. Переключает светлую и тёмную темы.
     private void toggleTheme() {
         lightTheme = !lightTheme;
-        Main.setLightTheme(lightTheme);
+        settings.setLightTheme(lightTheme);
         applyTheme();
         updateThemeButton();
         info(lightTheme ? "Включена светлая тема." : "Включена тёмная тема.");
     }
 
-    // 9. Применяет выбранную таблицу стилей.
+    // 11. Применяет выбранную таблицу стилей.
     private void applyTheme() {
         Scene scene = getScene();
         if (scene == null) {
@@ -280,11 +329,11 @@ public class MainWindow extends Stage {
         }
         scene.getStylesheets().clear();
         scene.getStylesheets().add(lightTheme
-                ? Main.lightStylesheetUrl()
-                : Main.darkStylesheetUrl());
+                ? settings.lightStylesheetUrl()
+                : settings.darkStylesheetUrl());
     }
 
-    // 10. Создаёт правую панель редактора.
+    // 12. Создаёт правую панель редактора.
     private VBox buildEditor() {
         VBox editor = new VBox(16);
         editor.getStyleClass().add("editor");
@@ -302,16 +351,21 @@ public class MainWindow extends Stage {
 
         titleField.setPromptText("Например, GitHub");
         titleField.setMaxWidth(Double.MAX_VALUE);
+        titleField.setAccessibleText("Название записи");
         loginField.setPromptText("you@example.com");
         loginField.setMaxWidth(Double.MAX_VALUE);
+        loginField.setAccessibleText("Логин");
         passwordField.setPromptText("Пароль");
         passwordField.setMaxWidth(Double.MAX_VALUE);
+        passwordField.setAccessibleText("Пароль");
         plainPwField.setPromptText("Пароль");
         plainPwField.setMaxWidth(Double.MAX_VALUE);
+        plainPwField.setAccessibleText("Пароль открытым текстом");
 
         categoryBox.setEditable(true);
         categoryBox.setMaxWidth(Double.MAX_VALUE);
         categoryBox.setPromptText("Категория");
+        categoryBox.setAccessibleText("Категория записи");
         categoryBox.getItems().setAll(BASE_CATEGORIES);
         categoryBox.setValue(DatabaseManager.DEFAULT_CATEGORY);
 
@@ -326,10 +380,9 @@ public class MainWindow extends Stage {
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
 
-        Button saveButton = new Button("Сохранить");
         saveButton.setGraphic(Icons.icon(Icons.SAVE, 15));
         saveButton.getStyleClass().add("primary-button");
-        saveButton.setOnAction(event -> saveEntry());
+        saveButton.setOnAction(event -> saveEntry(KEEP_SELECTION, null));
 
         deleteButton.setGraphic(Icons.icon(Icons.TRASH, 15));
         deleteButton.getStyleClass().add("danger-button");
@@ -343,7 +396,7 @@ public class MainWindow extends Stage {
         return editor;
     }
 
-    // 11. Создаёт строку с паролем и кнопками.
+    // 13. Создаёт строку с паролем и кнопками.
     private HBox buildPasswordRow() {
         HBox row = new HBox(8);
         row.setAlignment(Pos.CENTER_LEFT);
@@ -354,11 +407,12 @@ public class MainWindow extends Stage {
              length++) {
             lengthBox.getItems().add(length);
         }
-        lengthBox.setValue(20);
+        lengthBox.setValue(DEFAULT_PASSWORD_LENGTH);
         lengthBox.getStyleClass().add("length-box");
         lengthBox.setPrefWidth(72);
         lengthBox.setMinWidth(64);
         lengthBox.setTooltip(new Tooltip("Длина генерируемого пароля"));
+        lengthBox.setAccessibleText("Длина генерируемого пароля");
 
         Button generateButton = iconButton(Icons.REFRESH, "Сгенерировать пароль");
         generateButton.setOnAction(event -> generatePassword());
@@ -369,6 +423,7 @@ public class MainWindow extends Stage {
         eyeBtn.setGraphic(Icons.icon(Icons.EYE, 16));
         eyeBtn.getStyleClass().add("icon-button");
         eyeBtn.setTooltip(new Tooltip("Показать пароль"));
+        eyeBtn.setAccessibleText("Показать или скрыть пароль");
         eyeBtn.setOnAction(event -> togglePassword());
 
         pwPane.setMaxWidth(Double.MAX_VALUE);
@@ -383,7 +438,7 @@ public class MainWindow extends Stage {
         return row;
     }
 
-    // 12. Показывает или скрывает пароль.
+    // 14. Показывает или скрывает пароль.
     private void togglePassword() {
         passwordVisible = !passwordVisible;
         updatePasswordView();
@@ -393,7 +448,7 @@ public class MainWindow extends Stage {
         target.positionCaret(target.getText().length());
     }
 
-    // 13. Обновляет видимость полей и иконку глаза.
+    // 15. Обновляет видимость полей и иконку глаза.
     private void updatePasswordView() {
         passwordField.setVisible(!passwordVisible);
         passwordField.setManaged(!passwordVisible);
@@ -404,7 +459,7 @@ public class MainWindow extends Stage {
                 passwordVisible ? "Скрыть пароль" : "Показать пароль"));
     }
 
-    // 14. Скрывает пароль, если он был показан.
+    // 16. Скрывает пароль, если он был показан.
     private void hidePassword() {
         if (passwordVisible) {
             passwordVisible = false;
@@ -412,10 +467,11 @@ public class MainWindow extends Stage {
         }
     }
 
-    // 15. Создаёт строку проверки HIBP.
+    // 17. Создаёт строку проверки HIBP.
     private HBox buildHibpRow() {
         hibpBtn.setTooltip(new Tooltip(
                 "Проверить пароль по базе Have I Been Pwned (передаются только 5 символов SHA-1)"));
+        hibpBtn.setAccessibleText("Проверить пароль в Have I Been Pwned");
         hibpBtn.setOnAction(event -> checkPasswordLeak());
 
         hibpLabel.getStyleClass().add("muted-small");
@@ -427,16 +483,19 @@ public class MainWindow extends Stage {
         return row;
     }
 
-    // 16. Создаёт подпись и поле ввода.
+    // 18. Создаёт подпись и поле ввода.
     private VBox fieldGroup(String labelText, Node control) {
         Label label = new Label(labelText);
         label.getStyleClass().add("field-label");
+        if (control instanceof Control field) {
+            label.setLabelFor(field);
+        }
         VBox group = new VBox(6, label, control);
         group.setMaxWidth(Double.MAX_VALUE);
         return group;
     }
 
-    // 17. Создаёт нижнюю строку состояния.
+    // 19. Создаёт нижнюю строку состояния.
     private HBox buildStatusBar() {
         String path = database.getDatabasePath().toString();
         Label dbLabel = new Label(path);
@@ -448,35 +507,44 @@ public class MainWindow extends Stage {
         statusLabel.getStyleClass().add("status-label");
         statusLabel.setText("Готово");
 
-        HBox bar = new HBox(12, dbLabel, statusLabel);
+        corruptedButton.getStyleClass().add("danger-button");
+        corruptedButton.setVisible(false);
+        corruptedButton.setManaged(false);
+        corruptedButton.setOnAction(event -> deleteCorruptedEntries());
+
+        HBox bar = new HBox(12, corruptedButton, dbLabel, statusLabel);
         bar.getStyleClass().add("status-bar");
         bar.setAlignment(Pos.CENTER_LEFT);
         return bar;
     }
 
-    // 18. Назначает горячие клавиши Ctrl+N/S/F.
+    // 20. Назначает горячие клавиши Ctrl+N/S/F/L.
     private void installShortcuts(Scene scene) {
         scene.getAccelerators().put(
                 new KeyCodeCombination(KeyCode.N, KeyCombination.SHORTCUT_DOWN),
                 this::startNewEntry);
         scene.getAccelerators().put(
                 new KeyCodeCombination(KeyCode.S, KeyCombination.SHORTCUT_DOWN),
-                this::saveEntry);
+                () -> saveEntry(KEEP_SELECTION, null));
         scene.getAccelerators().put(
                 new KeyCodeCombination(KeyCode.F, KeyCombination.SHORTCUT_DOWN),
                 searchField::requestFocus);
+        scene.getAccelerators().put(
+                new KeyCodeCombination(KeyCode.L, KeyCombination.SHORTCUT_DOWN),
+                this::requestLock);
     }
 
-    // 19. Создаёт кнопку с иконкой и подсказкой.
+    // 21. Создаёт кнопку с иконкой и подсказкой.
     private Button iconButton(String iconPath, String tooltipText) {
         Button button = new Button();
         button.setGraphic(Icons.icon(iconPath, 16));
         button.getStyleClass().add("icon-button");
         button.setTooltip(new Tooltip(tooltipText));
+        button.setAccessibleText(tooltipText);
         return button;
     }
 
-    // 20. Применяет фильтр по тексту и категории.
+    // 22. Применяет фильтр по тексту и категории.
     private void applyFilter(String query) {
         String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         String selectedCategory = catFilter.getValue();
@@ -498,7 +566,7 @@ public class MainWindow extends Stage {
         updateCount();
     }
 
-    // 21. Обновляет категории в фильтре и редакторе.
+    // 23. Обновляет категории в фильтре и редакторе.
     private void refreshCategories() {
         String filterValue = catFilter.getValue();
         String editorValue = categoryBox.getEditor().getText();
@@ -525,7 +593,7 @@ public class MainWindow extends Stage {
         }
     }
 
-    // 22. Добавляет категорию, если её ещё нет.
+    // 24. Добавляет категорию, если её ещё нет.
     private static void addCategoryIfAbsent(List<String> categories, String category) {
         String normalized = DatabaseManager.normalizeCategory(category);
         if (!categories.contains(normalized)) {
@@ -533,7 +601,7 @@ public class MainWindow extends Stage {
         }
     }
 
-    // 23. Обновляет счётчик и подсказку списка.
+    // 25. Обновляет счётчик и подсказку списка.
     private void updateCount() {
         int visible = shownEntries.size();
         int total = entries.size();
@@ -541,11 +609,26 @@ public class MainWindow extends Stage {
         emptyLabel.setText(entries.isEmpty() ? "Записей пока нет" : "Ничего не найдено");
     }
 
-    // 24. Загружает записи и выбирает нужную.
+    // 26. Загружает записи и выбирает нужную.
     private void loadEntries(long selectId) {
+        loadEntries(selectId, null);
+    }
+
+    // 27. Загружает записи, а затем выполняет продолжение в FX-потоке.
+    private void loadEntries(long selectId, Runnable afterLoad) {
+        runDb(database::loadEntriesWithReport, result -> {
+            applyLoadedEntries(result, selectId);
+            if (afterLoad != null) {
+                afterLoad.run();
+            }
+        }, error -> error("Не удалось загрузить записи: " + messageOf(error)));
+    }
+
+    // 28. Применяет загруженные записи к списку и форме.
+    private void applyLoadedEntries(DatabaseManager.LoadResult result, long selectId) {
+        selectionGuard = true;
         try {
-            List<DatabaseManager.Entry> loaded = database.loadEntries();
-            entries.setAll(loaded);
+            entries.setAll(result.entries());
             refreshCategories();
             applyFilter(searchField.getText());
 
@@ -568,18 +651,21 @@ public class MainWindow extends Stage {
                     entryList.getSelectionModel().selectFirst();
                     entryList.scrollTo(0);
                 } else {
-                    startNewEntry();
+                    resetEditor();
                 }
             } else {
-                startNewEntry();
+                resetEditor();
             }
-            updateCount();
-        } catch (SQLException | CryptoUtils.CryptoException e) {
-            error("Не удалось загрузить записи: " + messageOf(e));
+        } finally {
+            selectionGuard = false;
         }
+
+        dirty = false;
+        handleCorruptedEntries(result.corrupted());
+        updateCount();
     }
 
-    // 25. Ищет запись по id.
+    // 29. Ищет запись по id.
     private DatabaseManager.Entry findById(long id) {
         for (DatabaseManager.Entry entry : entries) {
             if (entry.id() == id) {
@@ -589,48 +675,146 @@ public class MainWindow extends Stage {
         return null;
     }
 
-    // 26. Выделяет запись в списке.
+    // 30. Выделяет запись в списке.
     private void selectEntry(long id) {
         DatabaseManager.Entry target = findById(id);
         if (target == null) {
-            startNewEntry();
+            resetEditor();
             return;
         }
-        entryList.getSelectionModel().select(target);
-        entryList.scrollTo(target);
+        selectionGuard = true;
+        try {
+            entryList.getSelectionModel().select(target);
+            entryList.scrollTo(target);
+        } finally {
+            selectionGuard = false;
+        }
     }
 
-    // 27. Очищает форму для новой записи.
+    // 31. Обрабатывает выбор другой записи с проверкой несохранённых изменений.
+    private void handleSelectionChange(DatabaseManager.Entry oldValue,
+                                       DatabaseManager.Entry newValue) {
+        if (newValue == null) {
+            deleteButton.setDisable(true);
+            return;
+        }
+        if (selectionGuard || !dirty) {
+            showEntry(newValue);
+            return;
+        }
+
+        UnsavedChoice choice = askUnsavedChanges();
+        if (choice == UnsavedChoice.CANCEL) {
+            restoreSelection(oldValue);
+            return;
+        }
+        if (choice == UnsavedChoice.SAVE) {
+            restoreSelection(oldValue);
+            saveEntry(newValue.id(), null);
+            return;
+        }
+        showEntry(newValue);
+    }
+
+    // 32. Возвращает выделение на прежнюю запись.
+    private void restoreSelection(DatabaseManager.Entry entry) {
+        if (entry == null) {
+            return;
+        }
+        selectionGuard = true;
+        try {
+            entryList.getSelectionModel().select(entry);
+            entryList.scrollTo(entry);
+        } finally {
+            selectionGuard = false;
+        }
+    }
+
+    // 33. Очищает форму для новой записи, спрашивая о несохранённых изменениях.
     private void startNewEntry() {
-        entryList.getSelectionModel().clearSelection();
-        editingId = -1L;
-        titleField.clear();
-        loginField.clear();
-        passwordField.clear();
-        hidePassword();
-        categoryBox.setValue(DatabaseManager.DEFAULT_CATEGORY);
-        categoryBox.getEditor().setText(DatabaseManager.DEFAULT_CATEGORY);
+        if (dirty) {
+            UnsavedChoice choice = askUnsavedChanges();
+            if (choice == UnsavedChoice.CANCEL) {
+                return;
+            }
+            if (choice == UnsavedChoice.SAVE) {
+                saveEntry(-1L, this::resetEditor);
+                return;
+            }
+        }
+        resetEditor();
+    }
+
+    // 34. Очищает форму без дополнительных вопросов.
+    private void resetEditor() {
+        selectionGuard = true;
+        try {
+            entryList.getSelectionModel().clearSelection();
+        } finally {
+            selectionGuard = false;
+        }
+
+        suppressFieldEvents = true;
+        try {
+            editingId = -1L;
+            titleField.clear();
+            loginField.clear();
+            passwordField.clear();
+            hidePassword();
+            categoryBox.setValue(DatabaseManager.DEFAULT_CATEGORY);
+            categoryBox.getEditor().setText(DatabaseManager.DEFAULT_CATEGORY);
+        } finally {
+            suppressFieldEvents = false;
+        }
+        dirty = false;
         clearHibp();
         editorHeader.setText("НОВАЯ ЗАПИСЬ");
         deleteButton.setDisable(true);
         titleField.requestFocus();
     }
 
-    // 28. Показывает выбранную запись в форме.
+    // 35. Показывает выбранную запись в форме.
     private void showEntry(DatabaseManager.Entry entry) {
-        editingId = entry.id();
-        titleField.setText(entry.title());
-        loginField.setText(entry.login());
-        passwordField.setText(entry.password());
-        hidePassword();
-        categoryBox.setValue(entry.category());
-        categoryBox.getEditor().setText(entry.category());
+        suppressFieldEvents = true;
+        try {
+            editingId = entry.id();
+            titleField.setText(entry.title());
+            loginField.setText(entry.login());
+            passwordField.setText(entry.password());
+            hidePassword();
+            categoryBox.setValue(entry.category());
+            categoryBox.getEditor().setText(entry.category());
+        } finally {
+            suppressFieldEvents = false;
+        }
+        dirty = false;
         clearHibp();
         editorHeader.setText("РЕДАКТИРОВАНИЕ");
         deleteButton.setDisable(false);
     }
 
-    // 29. Возвращает категорию из редактора или списка.
+    // 36. Подписывается на изменения полей для отслеживания dirty-состояния.
+    private void installDirtyListeners() {
+        titleField.textProperty().addListener((observable, oldValue, newValue) -> markDirty());
+        loginField.textProperty().addListener((observable, oldValue, newValue) -> markDirty());
+        passwordField.textProperty().addListener((observable, oldValue, newValue) -> {
+            markDirty();
+            clearHibp();
+        });
+        categoryBox.getEditor().textProperty().addListener(
+                (observable, oldValue, newValue) -> markDirty());
+        categoryBox.valueProperty().addListener(
+                (observable, oldValue, newValue) -> markDirty());
+    }
+
+    // 37. Помечает форму как изменённую.
+    private void markDirty() {
+        if (!suppressFieldEvents) {
+            dirty = true;
+        }
+    }
+
+    // 38. Возвращает категорию из редактора или списка.
     private String currentCategory() {
         String editorText = categoryBox.getEditor().getText();
         if (editorText != null && !editorText.isBlank()) {
@@ -639,8 +823,8 @@ public class MainWindow extends Stage {
         return DatabaseManager.normalizeCategory(categoryBox.getValue());
     }
 
-    // 30. Проверяет поля и сохраняет запись.
-    private void saveEntry() {
+    // 39. Проверяет поля и сохраняет запись.
+    private void saveEntry(long selectAfterSave, Runnable afterSave) {
         String title = titleField.getText().trim();
         String login = loginField.getText().trim();
         String password = passwordField.getText();
@@ -657,27 +841,31 @@ public class MainWindow extends Stage {
             return;
         }
 
-        try {
-            long savedId;
-            if (editingId > 0) {
-                if (!database.updateEntry(editingId, title, login, password, category)) {
-                    error("Запись не найдена — возможно, она уже удалена.");
-                    loadEntries(-1L);
-                    return;
-                }
-                savedId = editingId;
-                info("Запись обновлена.");
-            } else {
-                savedId = database.insertEntry(title, login, password, category);
-                info("Запись добавлена.");
+        long id = editingId;
+        setDbBusy(true);
+        runDb(() -> {
+            if (id > 0) {
+                return database.updateEntry(id, title, login, password, category) ? id : -1L;
             }
-            loadEntries(savedId);
-        } catch (SQLException | CryptoUtils.CryptoException e) {
-            error("Не удалось сохранить запись: " + messageOf(e));
-        }
+            return database.insertEntry(title, login, password, category);
+        }, savedId -> {
+            setDbBusy(false);
+            if (savedId < 0) {
+                error("Запись не найдена — возможно, она уже удалена.");
+                loadEntries(-1L);
+                return;
+            }
+            dirty = false;
+            info(id > 0 ? "Запись обновлена." : "Запись добавлена.");
+            long target = selectAfterSave == KEEP_SELECTION ? savedId : selectAfterSave;
+            loadEntries(target, afterSave);
+        }, error -> {
+            setDbBusy(false);
+            error("Не удалось сохранить запись: " + messageOf(error));
+        });
     }
 
-    // 31. Подтверждает и удаляет запись.
+    // 40. Подтверждает и удаляет запись.
     private void deleteEntry() {
         DatabaseManager.Entry selected = entryList.getSelectionModel().getSelectedItem();
         if (selected == null) {
@@ -695,32 +883,98 @@ public class MainWindow extends Stage {
         alert.setGraphic(null);
         alert.setContentText("Удалить запись «" + selected.title() + "»? Действие необратимо.");
         alert.getButtonTypes().setAll(deleteType, cancelType);
-
-        DialogPane pane = alert.getDialogPane();
-        pane.getStylesheets().add(Main.stylesheetUrl());
-        pane.getStyleClass().add("dialog-pane");
-        Main.applyFont(pane);
-        if (pane.lookupButton(deleteType) instanceof Button confirmDelete) {
+        styleDialog(alert.getDialogPane());
+        if (alert.getDialogPane().lookupButton(deleteType) instanceof Button confirmDelete) {
             confirmDelete.getStyleClass().add("danger-button");
         }
 
+        idleTimer.pause();
         Optional<ButtonType> answer = alert.showAndWait();
+        resetIdleTimer();
         if (answer.isEmpty() || answer.get() != deleteType) {
             return;
         }
 
-        try {
-            database.deleteEntry(selected.id());
-            info("Запись удалена.");
+        setDbBusy(true);
+        runDb(() -> database.deleteEntry(selected.id()), deleted -> {
+            setDbBusy(false);
+            if (deleted) {
+                info("Запись удалена.");
+                dirty = false;
+                loadEntries(-1L);
+            } else {
+                error("Запись не найдена — возможно, она уже удалена.");
+                loadEntries(-1L);
+            }
+        }, error -> {
+            setDbBusy(false);
+            error("Не удалось удалить запись: " + messageOf(error));
+        });
+    }
+
+    // 41. Удаляет строки, которые не удалось расшифровать.
+    private void deleteCorruptedEntries() {
+        if (corruptedEntries.isEmpty()) {
+            return;
+        }
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.initOwner(this);
+        alert.setTitle("Повреждённые записи");
+        alert.setHeaderText(null);
+        alert.setGraphic(null);
+        alert.setContentText("Удалить повреждённые записи (" + corruptedEntries.size()
+                + ")? Их содержимое восстановить нельзя.");
+        ButtonType deleteType = new ButtonType("Удалить", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelType = new ButtonType("Отмена", ButtonBar.ButtonData.CANCEL_CLOSE);
+        alert.getButtonTypes().setAll(deleteType, cancelType);
+        styleDialog(alert.getDialogPane());
+
+        idleTimer.pause();
+        Optional<ButtonType> answer = alert.showAndWait();
+        resetIdleTimer();
+        if (answer.isEmpty() || answer.get() != deleteType) {
+            return;
+        }
+
+        List<Long> ids = corruptedEntries.stream()
+                .map(DatabaseManager.CorruptedEntry::id)
+                .toList();
+        setDbBusy(true);
+        runDb(() -> {
+            for (long id : ids) {
+                database.deleteEntry(id);
+            }
+            return null;
+        }, ignored -> {
+            setDbBusy(false);
+            securityLogger.failure("Удалены повреждённые записи: " + ids.size());
+            info("Повреждённые записи удалены.");
             loadEntries(-1L);
-        } catch (SQLException e) {
-            error("Не удалось удалить запись: " + messageOf(e));
+        }, error -> {
+            setDbBusy(false);
+            error("Не удалось удалить повреждённые записи: " + messageOf(error));
+        });
+    }
+
+    // 42. Показывает сведения о повреждённых строках.
+    private void handleCorruptedEntries(List<DatabaseManager.CorruptedEntry> corrupted) {
+        corruptedEntries = List.copyOf(corrupted);
+        boolean hasCorrupted = !corruptedEntries.isEmpty();
+        corruptedButton.setVisible(hasCorrupted);
+        corruptedButton.setManaged(hasCorrupted);
+        corruptedButton.setText("Повреждённые: " + corruptedEntries.size());
+        if (hasCorrupted) {
+            securityLogger.failure("Не удалось расшифровать записей: " + corruptedEntries.size());
+            error("Не удалось расшифровать записей: " + corruptedEntries.size()
+                    + ". Их можно удалить кнопкой в строке состояния.");
         }
     }
 
-    // 32. Генерирует пароль выбранной длины.
+    // 43. Генерирует пароль выбранной длины.
     private void generatePassword() {
-        int length = lengthBox.getValue() == null ? 20 : lengthBox.getValue();
+        int length = lengthBox.getValue() == null
+                ? DEFAULT_PASSWORD_LENGTH
+                : lengthBox.getValue();
         String password = CryptoUtils.generatePassword(length);
         passwordField.setText(password);
         TextField target = passwordVisible ? plainPwField : passwordField;
@@ -729,58 +983,42 @@ public class MainWindow extends Stage {
         info("Пароль сгенерирован: " + length + " символов.");
     }
 
-    // 33. Копирует пароль в буфер обмена.
+    // 44. Копирует пароль в буфер обмена с автоочисткой.
     private void copyPassword() {
         String password = passwordField.getText();
         if (password == null || password.isEmpty()) {
             error("Нечего копировать: пароль пуст.");
             return;
         }
-        ClipboardContent content = new ClipboardContent();
-        content.putString(password);
-        Clipboard.getSystemClipboard().setContent(content);
-        info("Пароль скопирован в буфер обмена.");
+        clipboardService.copy(password, CLIPBOARD_CLEAR_DELAY);
+        info("Пароль скопирован. Буфер обмена очистится через 30 секунд.");
     }
 
-    // 34. Проверяет пароль через HIBP: наружу уходят только первые 5 символов SHA-1.
+    // 45. Проверяет пароль через HIBP: наружу уходят только первые 5 символов SHA-1.
     private void checkPasswordLeak() {
         String password = passwordField.getText();
         if (password == null || password.isEmpty()) {
             setHibp("Сначала введите или сгенерируйте пароль.", "hibp-warning");
             return;
         }
+        if (hibpPending) {
+            return;
+        }
 
         long requestId = ++hibpRequestId;
-        String hash = sha1Hex(password);
-        String prefix = hash.substring(0, 5);
-        String suffix = hash.substring(5);
-
+        hibpPending = true;
         hibpBtn.setDisable(true);
         setHibp("Проверка в Have I Been Pwned...", "muted-small");
 
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://api.pwnedpasswords.com/range/" + prefix))
-                .timeout(java.time.Duration.ofSeconds(15))
-                .header("Add-Padding", "true")
-                .header("User-Agent", "LocalVault/1.0")
-                .GET()
-                .build();
-
-        httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-                .thenApply(response -> {
-                    if (response.statusCode() != 200) {
-                        throw new CompletionException(new IllegalStateException(
-                                "HTTP " + response.statusCode()));
-                    }
-                    return countLeaks(response.body(), suffix);
-                })
-                .whenComplete((count, error) -> Platform.runLater(() -> {
+        hibpClient.countLeaks(password).whenComplete((count, error) ->
+                Platform.runLater(() -> {
                     if (requestId != hibpRequestId) {
                         return;
                     }
+                    hibpPending = false;
                     hibpBtn.setDisable(false);
                     if (error != null) {
-                        setHibp("Не удалось проверить пароль: " + rootCause(error),
+                        setHibp("Не удалось проверить пароль: " + HibpClient.rootCause(error),
                                 "hibp-warning");
                         return;
                     }
@@ -793,74 +1031,194 @@ public class MainWindow extends Stage {
                 }));
     }
 
-    // 35. Сбрасывает результат проверки HIBP.
+    // 46. Сбрасывает результат проверки HIBP.
     private void clearHibp() {
         hibpRequestId++;
+        hibpPending = false;
         hibpBtn.setDisable(false);
         hibpLabel.setText("");
         hibpLabel.getStyleClass().removeAll("hibp-warning", "hibp-safe", "muted-small");
     }
 
-    // 36. Показывает сообщение HIBP с нужным стилем.
+    // 47. Показывает сообщение HIBP с нужным стилем.
     private void setHibp(String message, String styleClass) {
         hibpLabel.setText(message);
         hibpLabel.getStyleClass().removeAll("hibp-warning", "hibp-safe", "muted-small");
         hibpLabel.getStyleClass().add(styleClass);
     }
 
-    // 37. Считает SHA-1 в верхнем hex.
-    private static String sha1Hex(String value) {
+    // 48. Запрашивает блокировку с проверкой несохранённых изменений.
+    private void requestLock() {
+        if (dirty) {
+            UnsavedChoice choice = askUnsavedChanges();
+            if (choice == UnsavedChoice.CANCEL) {
+                return;
+            }
+            if (choice == UnsavedChoice.SAVE) {
+                saveEntry(KEEP_SELECTION, this::lockNow);
+                return;
+            }
+        }
+        lockNow();
+    }
+
+    // 49. Блокирует хранилище и показывает окно входа.
+    private void lockNow() {
+        if (closing) {
+            return;
+        }
+        idleTimer.stop();
+        dirty = false;
+        clipboardService.clearNow();
+        clearHibp();
+        hidePassword();
+        resetEditor();
+        hide();
+
+        runDb(() -> {
+            database.lock();
+            return null;
+        }, ignored -> showUnlockWindow(), error -> {
+            show();
+            error("Не удалось заблокировать хранилище: " + messageOf(error));
+        });
+    }
+
+    // 50. Показывает окно входа после блокировки.
+    private void showUnlockWindow() {
+        if (closing) {
+            return;
+        }
+        AuthWindow authWindow = new AuthWindow(database, false);
+        authWindow.showAndWait();
+        if (!authWindow.isAuthenticated()) {
+            closeApplication();
+            return;
+        }
+        securityLogger.success("Хранилище разблокировано");
+        show();
+        resetIdleTimer();
+        loadEntries(-1L);
+    }
+
+    // 51. Открывает диалог смены мастер-пароля.
+    private void openChangePasswordDialog() {
+        if (dirty) {
+            UnsavedChoice choice = askUnsavedChanges();
+            if (choice == UnsavedChoice.CANCEL) {
+                return;
+            }
+            if (choice == UnsavedChoice.SAVE) {
+                saveEntry(KEEP_SELECTION, this::openChangePasswordDialog);
+                return;
+            }
+        }
+
+        ChangePasswordWindow dialog = new ChangePasswordWindow(database, dbExecutor, settings);
+        dialog.initOwner(this);
+        idleTimer.pause();
+        Optional<ButtonType> result = dialog.showAndWait();
+        resetIdleTimer();
+        if (result.isPresent()) {
+            info("Мастер-пароль изменён.");
+        }
+    }
+
+    // 52. Спрашивает, что делать с несохранёнными изменениями.
+    private UnsavedChoice askUnsavedChanges() {
+        ButtonType saveType = new ButtonType("Сохранить", ButtonBar.ButtonData.OK_DONE);
+        ButtonType discardType = new ButtonType("Не сохранять", ButtonBar.ButtonData.OTHER);
+        ButtonType cancelType = new ButtonType("Отмена", ButtonBar.ButtonData.CANCEL_CLOSE);
+
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.initOwner(this);
+        alert.setTitle("Несохранённые изменения");
+        alert.setHeaderText(null);
+        alert.setGraphic(null);
+        alert.setContentText("В текущей записи есть несохранённые изменения.");
+        alert.getButtonTypes().setAll(saveType, discardType, cancelType);
+        styleDialog(alert.getDialogPane());
+
+        idleTimer.pause();
+        Optional<ButtonType> answer = alert.showAndWait();
+        resetIdleTimer();
+        if (answer.isEmpty() || answer.get() == cancelType) {
+            return UnsavedChoice.CANCEL;
+        }
+        return answer.get() == saveType ? UnsavedChoice.SAVE : UnsavedChoice.DISCARD;
+    }
+
+    // 53. Оформляет диалог в текущей теме.
+    private void styleDialog(DialogPane pane) {
+        pane.getStylesheets().add(settings.stylesheetUrl());
+        pane.getStyleClass().add("dialog-pane");
+        Main.applyFont(pane);
+    }
+
+    // 54. Обрабатывает закрытие окна.
+    private void handleCloseRequest(WindowEvent event) {
+        if (closing) {
+            event.consume();
+            return;
+        }
+        if (dirty) {
+            UnsavedChoice choice = askUnsavedChanges();
+            if (choice == UnsavedChoice.SAVE) {
+                event.consume();
+                saveEntry(KEEP_SELECTION, this::closeApplication);
+                return;
+            }
+            if (choice == UnsavedChoice.CANCEL) {
+                event.consume();
+                return;
+            }
+        }
+        closeApplication();
+    }
+
+    // 55. Закрывает БД и завершает приложение.
+    private void closeApplication() {
+        if (closing) {
+            return;
+        }
+        closing = true;
+        idleTimer.stop();
+        clipboardService.clearNow();
+        clearHibp();
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-1");
-            byte[] bytes = digest.digest(value.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().withUpperCase().formatHex(bytes);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-1 недоступен в этой JVM", e);
+            dbExecutor.execute(() -> {
+                database.close();
+                Platform.runLater(Platform::exit);
+            });
+        } catch (RejectedExecutionException e) {
+            LOGGER.log(Level.FINE, "DB-поток уже остановлен", e);
+            Platform.exit();
+        } finally {
+            dbExecutor.shutdown();
         }
     }
 
-    // 38. Считает количество утечек в ответе HIBP.
-    private static long countLeaks(String body, String suffix) {
-        if (body == null || body.isEmpty()) {
-            return 0L;
-        }
-        long total = 0L;
-        for (String line : body.split("\\R")) {
-            int colon = line.indexOf(':');
-            if (colon <= 0) {
-                continue;
-            }
-            if (!line.substring(0, colon).trim().equalsIgnoreCase(suffix)) {
-                continue;
-            }
-            try {
-                total += Long.parseLong(line.substring(colon + 1).trim());
-            } catch (NumberFormatException ignored) {
-                // Некорректная строка от API не должна ломать проверку.
-            }
-        }
-        return total;
+    // 56. Сбрасывает таймер автоблокировки при активности.
+    private void installActivityWatcher(Scene scene) {
+        scene.addEventFilter(KeyEvent.ANY, event -> resetIdleTimer());
+        scene.addEventFilter(MouseEvent.ANY, event -> resetIdleTimer());
+        scene.addEventFilter(ScrollEvent.ANY, event -> resetIdleTimer());
     }
 
-    // 39. Достаёт самую глубокую причину ошибки.
-    private static String rootCause(Throwable error) {
-        Throwable current = error;
-        while (current.getCause() != null) {
-            current = current.getCause();
+    // 57. Перезапускает таймер автоблокировки.
+    private void resetIdleTimer() {
+        if (!closing) {
+            idleTimer.playFromStart();
         }
-        String message = current.getMessage();
-        return message == null || message.isBlank()
-                ? current.getClass().getSimpleName()
-                : message;
     }
 
-    // 40. Показывает обычный статус.
+    // 58. Показывает обычный статус.
     private void info(String message) {
         statusLabel.getStyleClass().remove("status-error");
         statusLabel.setText(message);
     }
 
-    // 41. Показывает статус с ошибкой.
+    // 59. Показывает статус с ошибкой.
     private void error(String message) {
         if (!statusLabel.getStyleClass().contains("status-error")) {
             statusLabel.getStyleClass().add("status-error");
@@ -868,12 +1226,50 @@ public class MainWindow extends Stage {
         statusLabel.setText(message);
     }
 
-    // 42. Достаёт текст исключения или имя класса.
-    private static String messageOf(Exception exception) {
-        String message = exception.getMessage();
+    // 60. Блокирует кнопки сохранения и удаления на время операции.
+    private void setDbBusy(boolean busy) {
+        saveButton.setDisable(busy);
+        deleteButton.setDisable(busy || entryList.getSelectionModel().getSelectedItem() == null);
+    }
+
+    // 61. Ошибка операции с БД.
+    private void handleDbError(Throwable error) {
+        setDbBusy(false);
+        LOGGER.log(Level.WARNING, "Ошибка операции с хранилищем", error);
+        error("Ошибка хранилища: " + messageOf(error));
+    }
+
+    // 62. Выполняет операцию с БД в фоне и возвращает результат в FX-поток.
+    private <T> void runDb(Callable<T> operation, Consumer<T> onSuccess,
+                           Consumer<Throwable> onError) {
+        if (closing) {
+            return;
+        }
+        try {
+            dbExecutor.execute(() -> {
+                try {
+                    T result = operation.call();
+                    Platform.runLater(() -> onSuccess.accept(result));
+                } catch (Throwable error) {
+                    Platform.runLater(() -> onError.accept(error));
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            LOGGER.log(Level.FINE, "DB-поток уже остановлен", e);
+        }
+    }
+
+    // 63. Достаёт текст исключения или имя класса.
+    private static String messageOf(Throwable exception) {
+        String message = exception == null ? null : exception.getMessage();
         return message == null || message.isBlank()
-                ? exception.getClass().getSimpleName()
+                ? (exception == null ? "Неизвестная ошибка" : exception.getClass().getSimpleName())
                 : message;
+    }
+
+    // 64. Выбор действия при несохранённых изменениях.
+    private enum UnsavedChoice {
+        SAVE, DISCARD, CANCEL
     }
 
     // Ячейка списка: название, логин и категория.
@@ -884,7 +1280,7 @@ public class MainWindow extends Stage {
         private final Label categoryLabel = new Label();
         private final VBox content = new VBox(2, titleLabel, loginLabel, categoryLabel);
 
-        // 43. Создаёт ячейку списка.
+        // 65. Создаёт ячейку списка.
         private EntryListCell() {
             titleLabel.getStyleClass().add("entry-title");
             loginLabel.getStyleClass().add("entry-login");
@@ -895,7 +1291,7 @@ public class MainWindow extends Stage {
             content.setFillWidth(true);
         }
 
-        // 44. Заполняет ячейку данными записи.
+        // 66. Заполняет ячейку данными записи.
         @Override
         protected void updateItem(DatabaseManager.Entry entry, boolean empty) {
             super.updateItem(entry, empty);
@@ -903,10 +1299,12 @@ public class MainWindow extends Stage {
             if (empty || entry == null) {
                 setText(null);
                 setGraphic(null);
+                setAccessibleText(null);
                 return;
             }
 
-            titleLabel.setText(entry.title().isBlank() ? "Без названия" : entry.title());
+            String title = entry.title().isBlank() ? "Без названия" : entry.title();
+            titleLabel.setText(title);
             boolean hasLogin = entry.login() != null && !entry.login().isBlank();
             loginLabel.setText(hasLogin ? entry.login() : "");
             loginLabel.setVisible(hasLogin);
@@ -920,52 +1318,76 @@ public class MainWindow extends Stage {
 
             setText(null);
             setGraphic(content);
+            setAccessibleText(title + (hasLogin ? ", " + entry.login() : "")
+                    + (showCategory ? ", " + category : ""));
         }
     }
 }
 
 //Функция	Что делает
 //1. MainWindow(database)	Создаёт главное окно и загружает записи.
-//2. playFadeIn()	Плавно показывает окно после открытия.
+//2. playFadeIn()	Плавно показывает окно, если не включено уменьшение анимаций.
 //3. buildRoot()	Собирает корневой BorderPane.
 //4. buildSidebar()	Создаёт левую панель со списком и поиском.
 //5. buildSearchBox()	Создаёт поле поиска с иконкой.
 //6. configureThemeButton()	Настраивает кнопку темы.
-//7. updateThemeButton()	Обновляет иконку и подсказку кнопки темы.
-//8. toggleTheme()	Переключает светлую и тёмную темы.
-//9. applyTheme()	Применяет выбранную таблицу стилей.
-//10. buildEditor()	Создаёт правую панель редактора.
-//11. buildPasswordRow()	Создаёт строку с паролем и кнопками.
-//12. togglePassword()	Показывает или скрывает пароль.
-//13. updatePasswordView()	Обновляет видимость полей и иконку глаза.
-//14. hidePassword()	Скрывает пароль, если он был показан.
-//15. buildHibpRow()	Создаёт строку проверки HIBP.
-//16. fieldGroup(labelText, control)	Создаёт подпись и поле ввода.
-//17. buildStatusBar()	Создаёт нижнюю строку состояния.
-//18. installShortcuts(scene)	Назначает горячие клавиши Ctrl+N/S/F.
-//19. iconButton(iconPath, tooltipText)	Создаёт кнопку с иконкой и подсказкой.
-//20. applyFilter(query)	Применяет фильтр по тексту и категории.
-//21. refreshCategories()	Обновляет категории в фильтре и редакторе.
-//22. addCategoryIfAbsent(categories, category)	Добавляет категорию, если её ещё нет.
-//23. updateCount()	Обновляет счётчик и подсказку списка.
-//24. loadEntries(selectId)	Загружает записи и выбирает нужную.
-//25. findById(id)	Ищет запись по id.
-//26. selectEntry(id)	Выделяет запись в списке.
-//27. startNewEntry()	Очищает форму для новой записи.
-//28. showEntry(entry)	Показывает выбранную запись в форме.
-//29. currentCategory()	Возвращает категорию из редактора или списка.
-//30. saveEntry()	Проверяет поля и сохраняет запись.
-//31. deleteEntry()	Подтверждает и удаляет запись.
-//32. generatePassword()	Генерирует пароль выбранной длины.
-//33. copyPassword()	Копирует пароль в буфер обмена.
-//34. checkPasswordLeak()	Проверяет пароль через HIBP по k-anonymity.
-//35. clearHibp()	Сбрасывает результат проверки HIBP.
-//36. setHibp(message, styleClass)	Показывает сообщение HIBP с нужным стилем.
-//37. sha1Hex(value)	Считает SHA-1 в верхнем hex.
-//38. countLeaks(body, suffix)	Считает количество утечек в ответе HIBP.
-//39. rootCause(error)	Достаёт самую глубокую причину ошибки.
-//40. info(message)	Показывает обычный статус.
-//41. error(message)	Показывает статус с ошибкой.
-//42. messageOf(exception)	Достаёт текст исключения или имя класса.
-//43. EntryListCell()	Создаёт ячейку списка.
-//44. updateItem(entry, empty)	Заполняет ячейку данными записи.
+//7. configureLockButton()	Настраивает кнопку блокировки.
+//8. configureChangePasswordButton()	Настраивает кнопку смены мастер-пароля.
+//9. updateThemeButton()	Обновляет иконку и подсказку кнопки темы.
+//10. toggleTheme()	Переключает светлую и тёмную темы.
+//11. applyTheme()	Применяет выбранную таблицу стилей.
+//12. buildEditor()	Создаёт правую панель редактора.
+//13. buildPasswordRow()	Создаёт строку с паролем и кнопками.
+//14. togglePassword()	Показывает или скрывает пароль.
+//15. updatePasswordView()	Обновляет видимость полей и иконку глаза.
+//16. hidePassword()	Скрывает пароль, если он был показан.
+//17. buildHibpRow()	Создаёт строку проверки HIBP.
+//18. fieldGroup(labelText, control)	Создаёт подпись и поле ввода.
+//19. buildStatusBar()	Создаёт нижнюю строку состояния.
+//20. installShortcuts(scene)	Назначает горячие клавиши Ctrl+N/S/F/L.
+//21. iconButton(iconPath, tooltipText)	Создаёт кнопку с иконкой, подсказкой и accessible text.
+//22. applyFilter(query)	Применяет фильтр по тексту и категории.
+//23. refreshCategories()	Обновляет категории в фильтре и редакторе.
+//24. addCategoryIfAbsent(categories, category)	Добавляет категорию, если её ещё нет.
+//25. updateCount()	Обновляет счётчик и подсказку списка.
+//26. loadEntries(selectId)	Загружает записи и выбирает нужную.
+//27. loadEntries(selectId, afterLoad)	Загружает записи и выполняет продолжение.
+//28. applyLoadedEntries(result, selectId)	Применяет загруженные записи к списку и форме.
+//29. findById(id)	Ищет запись по id.
+//30. selectEntry(id)	Выделяет запись в списке.
+//31. handleSelectionChange(old, new)	Проверяет несохранённые изменения при смене записи.
+//32. restoreSelection(entry)	Возвращает выделение на прежнюю запись.
+//33. startNewEntry()	Очищает форму для новой записи, спрашивая о несохранённых изменениях.
+//34. resetEditor()	Очищает форму без дополнительных вопросов.
+//35. showEntry(entry)	Показывает выбранную запись в форме.
+//36. installDirtyListeners()	Подписывается на изменения полей.
+//37. markDirty()	Помечает форму как изменённую.
+//38. currentCategory()	Возвращает категорию из редактора или списка.
+//39. saveEntry(selectAfterSave, afterSave)	Проверяет поля и сохраняет запись в фоне.
+//40. deleteEntry()	Подтверждает и удаляет запись.
+//41. deleteCorruptedEntries()	Удаляет строки, которые не удалось расшифровать.
+//42. handleCorruptedEntries(list)	Показывает сведения о повреждённых строках.
+//43. generatePassword()	Генерирует пароль выбранной длины.
+//44. copyPassword()	Копирует пароль в буфер с автоочисткой.
+//45. checkPasswordLeak()	Проверяет пароль через HIBP по k-anonymity.
+//46. clearHibp()	Сбрасывает результат проверки HIBP.
+//47. setHibp(message, styleClass)	Показывает сообщение HIBP с нужным стилем.
+//48. requestLock()	Запрашивает блокировку с проверкой несохранённых изменений.
+//49. lockNow()	Блокирует хранилище и показывает окно входа.
+//50. showUnlockWindow()	Показывает окно входа после блокировки.
+//51. openChangePasswordDialog()	Открывает диалог смены мастер-пароля.
+//52. askUnsavedChanges()	Спрашивает, что делать с несохранёнными изменениями.
+//53. styleDialog(pane)	Оформляет диалог в текущей теме.
+//54. handleCloseRequest(event)	Обрабатывает закрытие окна.
+//55. closeApplication()	Закрывает БД и завершает приложение.
+//56. installActivityWatcher(scene)	Сбрасывает таймер автоблокировки при активности.
+//57. resetIdleTimer()	Перезапускает таймер автоблокировки.
+//58. info(message)	Показывает обычный статус.
+//59. error(message)	Показывает статус с ошибкой.
+//60. setDbBusy(busy)	Блокирует кнопки на время операции.
+//61. handleDbError(error)	Показывает ошибку операции с БД.
+//62. runDb(operation, onSuccess, onError)	Выполняет операцию с БД в фоне.
+//63. messageOf(exception)	Достаёт текст исключения или имя класса.
+//64. UnsavedChoice	Перечисление действий при несохранённых изменениях.
+//65. EntryListCell()	Создаёт ячейку списка.
+//66. updateItem(entry, empty)	Заполняет ячейку данными записи.

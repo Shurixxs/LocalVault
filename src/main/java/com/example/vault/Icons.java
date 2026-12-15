@@ -58,6 +58,11 @@ public final class Icons {
     public static final String MOON =
             "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z";
 
+    public static final String KEY =
+            "M15.5 7.5l2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4 "
+            + "M21 2l-9.6 9.6 "
+            + "M13 15.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0";
+
     // 1. Приватный конструктор: класс только со статическими методами.
     private Icons() {
     }

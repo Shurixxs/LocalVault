@@ -2,12 +2,8 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 
-if not exist "target\classes\com\example\vault\Main.class" goto :build
-if not exist "target\javafx" goto :build
-if not exist "target\lib" goto :build
-goto :run
+if /I "%~1"=="--no-build" goto :run
 
-:build
 echo Building LocalVault...
 call mvn -q -DskipTests package
 if errorlevel 1 (

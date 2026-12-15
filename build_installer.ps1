@@ -7,10 +7,10 @@
     Требования:
       - JDK 17+ с jpackage.exe;
       - WiX Toolset v3 (candle.exe и light.exe) в PATH или стандартном каталоге;
-      - собранный fat-jar target\localvault-1.0.3.jar.
+      - собранный fat-jar target\localvault-1.1.0.jar.
 
     Результат:
-      target\installer\LocalVault-1.0.3.exe
+      target\installer\LocalVault-1.1.0.exe
 
 .NOTES
     Запуск:
@@ -31,8 +31,8 @@ try {
 
 $ProjectRoot = $PSScriptRoot
 $AppName = 'LocalVault'
-$AppVersion = '1.0.3'
-$MainJar = 'localvault-1.0.3.jar'
+$AppVersion = '1.1.0'
+$MainJar = 'localvault-1.1.0.jar'
 $MainClass = 'com.example.vault.Launcher'
 
 # Фиксированный UUID нужен, чтобы будущие версии ставились поверх текущей,
@@ -122,7 +122,15 @@ if ($jarSizeMb -lt 10) {
 # Поэтому собираем во временном ASCII-каталоге, а готовый exe копируем в target\installer.
 # jpackage упаковывает всё содержимое --input, поэтому кладём туда только fat-jar:
 # иначе в установщик попадут classes, target\lib, target\javafx и original-*.
-$stagingRoot = Join-Path $env:TEMP ('LocalVault-jpackage-' + $PID)
+$stagingCandidates = @($env:TEMP, $env:ProgramData, $env:PUBLIC,
+        (Join-Path $env:SystemDrive 'Windows\Temp'))
+$stagingBase = $stagingCandidates |
+        Where-Object { $_ -and ($_ -match '^[\x00-\x7F]+$') } |
+        Select-Object -First 1
+if (-not $stagingBase) {
+    throw 'Не найден ASCII-каталог для сборки jpackage. Задайте ASCII-путь в переменной TEMP.'
+}
+$stagingRoot = Join-Path $stagingBase ('LocalVault-jpackage-' + $PID)
 $stagingInput = Join-Path $stagingRoot 'input'
 $stagingOutput = Join-Path $stagingRoot 'installer'
 $finalInstallerDir = Join-Path $ProjectRoot 'target\installer'

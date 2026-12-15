@@ -62,23 +62,22 @@ public final class CryptoUtils {
         }
 
         PBEKeySpec spec = new PBEKeySpec(masterPassword, salt, iterations, KEY_BITS);
+        byte[] keyBytes = null;
         try {
             SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
-            byte[] keyBytes = factory.generateSecret(spec).getEncoded();
+            keyBytes = factory.generateSecret(spec).getEncoded();
             return new SecretKeySpec(keyBytes, "AES");
         } catch (GeneralSecurityException e) {
             throw new CryptoException("Не удалось вывести ключ из мастер-пароля", e);
         } finally {
+            if (keyBytes != null) {
+                Arrays.fill(keyBytes, (byte) 0);
+            }
             spec.clearPassword();
         }
     }
 
-    // 4. Шифрует текст без дополнительного контекста.
-    public static byte[] encrypt(String plainText, SecretKey key) {
-        return encrypt(plainText, key, null);
-    }
-
-    // 5. Шифрует текст AES-GCM и добавляет context в AAD.
+    // 4. Шифрует текст AES-GCM и добавляет context в AAD.
     public static byte[] encrypt(String plainText, SecretKey key, String context) {
         if (plainText == null) {
             throw new IllegalArgumentException("Нельзя зашифровать null");
@@ -105,12 +104,7 @@ public final class CryptoUtils {
         }
     }
 
-    // 6. Расшифровывает данные без дополнительного контекста.
-    public static String decrypt(byte[] payload, SecretKey key) {
-        return decrypt(payload, key, null);
-    }
-
-    // 7. Расшифровывает данные AES-GCM с проверкой AAD.
+    // 5. Расшифровывает данные AES-GCM с проверкой AAD.
     public static String decrypt(byte[] payload, SecretKey key, String context) {
         if (payload == null || payload.length < GCM_IV_LENGTH + GCM_TAG_BITS / 8) {
             throw new CryptoException("Повреждённые или слишком короткие данные");
@@ -134,7 +128,7 @@ public final class CryptoUtils {
         }
     }
 
-    // 8. Генерирует пароль с символами всех классов.
+    // 6. Генерирует пароль с символами всех классов.
     public static String generatePassword(int length) {
         if (length < MIN_GENERATED_LENGTH || length > MAX_GENERATED_LENGTH) {
             throw new IllegalArgumentException(
@@ -158,10 +152,12 @@ public final class CryptoUtils {
             password[i] = password[j];
             password[j] = tmp;
         }
-        return new String(password);
+        String result = new String(password);
+        Arrays.fill(password, '\0');
+        return result;
     }
 
-    // 9. Сравнивает строки за постоянное время.
+    // 7. Сравнивает строки за постоянное время.
     public static boolean constantTimeEquals(String first, String second) {
         if (first == null || second == null) {
             return false;
@@ -171,7 +167,7 @@ public final class CryptoUtils {
                 second.getBytes(StandardCharsets.UTF_8));
     }
 
-    // 10. Выбирает случайный символ из алфавита.
+    // 8. Выбирает случайный символ из алфавита.
     private static char pick(String alphabet) {
         return alphabet.charAt(RANDOM.nextInt(alphabet.length()));
     }
@@ -179,12 +175,12 @@ public final class CryptoUtils {
     /** Ошибка криптографического слоя. */
     public static class CryptoException extends RuntimeException {
 
-        // 11. Создаёт исключение с сообщением.
+        // 9. Создаёт исключение с сообщением.
         public CryptoException(String message) {
             super(message);
         }
 
-        // 12. Создаёт исключение с сообщением и причиной.
+        // 10. Создаёт исключение с сообщением и причиной.
         public CryptoException(String message, Throwable cause) {
             super(message, cause);
         }
@@ -195,12 +191,10 @@ public final class CryptoUtils {
 //1. CryptoUtils()	Приватный конструктор: класс только со статическими методами.
 //2. randomBytes(length)	Возвращает массив случайных байтов заданной длины.
 //3. deriveKey(masterPassword, salt, iterations)	Выводит AES-ключ из мастер-пароля через PBKDF2.
-//4. encrypt(plainText, key)	Шифрует текст без дополнительного контекста.
-//5. encrypt(plainText, key, context)	Шифрует текст AES-GCM и добавляет context в AAD.
-//6. decrypt(payload, key)	Расшифровывает данные без дополнительного контекста.
-//7. decrypt(payload, key, context)	Расшифровывает данные AES-GCM с проверкой AAD.
-//8. generatePassword(length)	Генерирует пароль с символами всех классов и перемешивает его.
-//9. constantTimeEquals(first, second)	Сравнивает строки за постоянное время.
-//10. pick(alphabet)	Выбирает случайный символ из алфавита.
-//11. CryptoException(message)	Создаёт исключение с сообщением.
-//12. CryptoException(message, cause)	Создаёт исключение с сообщением и причиной.
+//4. encrypt(plainText, key, context)	Шифрует текст AES-GCM и добавляет context в AAD.
+//5. decrypt(payload, key, context)	Расшифровывает данные AES-GCM с проверкой AAD.
+//6. generatePassword(length)	Генерирует пароль с символами всех классов и перемешивает его.
+//7. constantTimeEquals(first, second)	Сравнивает строки за постоянное время.
+//8. pick(alphabet)	Выбирает случайный символ из алфавита.
+//9. CryptoException(message)	Создаёт исключение с сообщением.
+//10. CryptoException(message, cause)	Создаёт исключение с сообщением и причиной.

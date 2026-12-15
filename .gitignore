@@ -3,9 +3,12 @@ target/
 .idea/
 *.iml
 .vscode/
+.agent-state/
 *.db
 vault.db
 vault.db-wal
 vault.db-shm
 security.log
+security.log.*
+*.log
 .DS_Store

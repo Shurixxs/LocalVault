@@ -2,11 +2,7 @@ $ErrorActionPreference = 'Stop'
 
 Set-Location -LiteralPath $PSScriptRoot
 
-$mainClass = 'target\classes\com\example\vault\Main.class'
-$javafxDir = 'target\javafx'
-$libDir = 'target\lib'
-
-if (-not (Test-Path $mainClass) -or -not (Test-Path $javafxDir) -or -not (Test-Path $libDir)) {
+if ($args -notcontains '--no-build') {
     Write-Host 'Building LocalVault...'
     mvn -q -DskipTests package
     if ($LASTEXITCODE -ne 0) {

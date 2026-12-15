@@ -12,24 +12,20 @@ import javafx.stage.Stage;
 
 import java.io.InputStream;
 import java.sql.SQLException;
-import java.util.Objects;
-import java.util.prefs.Preferences;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 // Точка входа: шрифт, база, окно входа и переход к главному окну.
 public class Main extends Application {
 
+    private static final Logger LOGGER = Logger.getLogger(Main.class.getName());
+
     private static final String FONT_RESOURCE = "/fonts/Hack-Regular.ttf";
     private static final String ICON_RESOURCE = "/images/app_icon.png";
-    private static final String DARK_STYLESHEET = "/styles/app.css";
-    private static final String LIGHT_STYLESHEET = "/styles/app-light.css";
-    private static final String THEME_PREFERENCE = "lightTheme";
     private static final double BASE_FONT_SIZE = 13.0;
 
-    private static final Preferences PREFERENCES =
-            Preferences.userNodeForPackage(Main.class);
-
     private static String uiFontFamily = "Consolas";
-    private static Image appIcon;
+    private static volatile Image appIcon;
 
     private DatabaseManager database;
 
@@ -55,16 +51,16 @@ public class Main extends Application {
             MainWindow mainWindow = new MainWindow(database);
             mainWindow.show();
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Не удалось открыть базу данных", e);
             showFatalError("Не удалось открыть базу данных", e.getMessage());
             Platform.exit();
         } catch (RuntimeException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Непредвиденная ошибка при запуске", e);
             showFatalError("Непредвиденная ошибка", e.getMessage());
             Platform.exit();
         } catch (LinkageError e) {
             // В jpackage-runtime может не быть java.net.http; иначе launcher покажет только «Failed to launch JVM».
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Не удалось загрузить компонент приложения", e);
             showFatalError("Не удалось загрузить компонент приложения", e.getMessage());
             Platform.exit();
         }
@@ -103,17 +99,17 @@ public class Main extends Application {
                 if (icon == null) {
                     try (InputStream stream = Main.class.getResourceAsStream(ICON_RESOURCE)) {
                         if (stream == null) {
-                            System.err.println("Иконка не найдена: " + ICON_RESOURCE);
+                            LOGGER.warning("Иконка не найдена: " + ICON_RESOURCE);
                             return;
                         }
                         icon = new Image(stream);
                         if (icon.isError()) {
-                            System.err.println("Не удалось загрузить иконку: " + ICON_RESOURCE);
+                            LOGGER.warning("Не удалось загрузить иконку: " + ICON_RESOURCE);
                             return;
                         }
                         appIcon = icon;
                     } catch (Exception e) {
-                        System.err.println("Ошибка загрузки иконки: " + e.getMessage());
+                        LOGGER.log(Level.WARNING, "Ошибка загрузки иконки", e);
                         return;
                     }
                 }
@@ -125,62 +121,27 @@ public class Main extends Application {
         }
     }
 
-    // 6. Читает выбранную тему из настроек.
-    public static boolean isLightTheme() {
-        return PREFERENCES.getBoolean(THEME_PREFERENCE, false);
-    }
-
-    // 7. Сохраняет выбранную тему.
-    public static void setLightTheme(boolean light) {
-        PREFERENCES.putBoolean(THEME_PREFERENCE, light);
-        try {
-            PREFERENCES.flush();
-        } catch (Exception e) {
-            // Настройки — не критичная часть приложения.
-            System.err.println("Не удалось сохранить настройки темы: " + e.getMessage());
-        }
-    }
-
-    // 8. Возвращает URL тёмной темы.
-    public static String darkStylesheetUrl() {
-        return Objects.requireNonNull(
-                Main.class.getResource(DARK_STYLESHEET),
-                "Не найден ресурс " + DARK_STYLESHEET).toExternalForm();
-    }
-
-    // 9. Возвращает URL светлой темы.
-    public static String lightStylesheetUrl() {
-        return Objects.requireNonNull(
-                Main.class.getResource(LIGHT_STYLESHEET),
-                "Не найден ресурс " + LIGHT_STYLESHEET).toExternalForm();
-    }
-
-    // 10. Выбирает тему по настройкам.
-    public static String stylesheetUrl() {
-        return isLightTheme() ? lightStylesheetUrl() : darkStylesheetUrl();
-    }
-
-    // 11. Загружает Hack или возвращает Consolas.
+    // 6. Загружает Hack или возвращает Consolas.
     private static String loadFontFamily() {
         try (InputStream stream = Main.class.getResourceAsStream(FONT_RESOURCE)) {
             if (stream == null) {
-                System.err.println("Шрифт не найден: " + FONT_RESOURCE + ". Используется Consolas.");
+                LOGGER.warning("Шрифт не найден: " + FONT_RESOURCE + ". Используется Consolas.");
                 return "Consolas";
             }
 
             Font font = Font.loadFont(stream, BASE_FONT_SIZE);
             if (font == null) {
-                System.err.println("Не удалось разобрать " + FONT_RESOURCE + ". Используется Consolas.");
+                LOGGER.warning("Не удалось разобрать " + FONT_RESOURCE + ". Используется Consolas.");
                 return "Consolas";
             }
             return font.getFamily();
         } catch (Exception e) {
-            System.err.println("Ошибка загрузки шрифта: " + e.getMessage() + ". Используется Consolas.");
+            LOGGER.log(Level.WARNING, "Ошибка загрузки шрифта. Используется Consolas.", e);
             return "Consolas";
         }
     }
 
-    // 12. Показывает окно с фатальной ошибкой.
+    // 7. Показывает окно с фатальной ошибкой.
     private static void showFatalError(String header, String details) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle("LocalVault");
@@ -191,13 +152,18 @@ public class Main extends Application {
         alert.setGraphic(null);
 
         DialogPane pane = alert.getDialogPane();
-        pane.getStylesheets().add(stylesheetUrl());
-        pane.getStyleClass().add("dialog-pane");
-        applyFont(pane);
+        try {
+            pane.getStylesheets().add(new AppSettings().stylesheetUrl());
+            pane.getStyleClass().add("dialog-pane");
+            applyFont(pane);
+        } catch (RuntimeException e) {
+            // Ошибка оформления не должна скрывать исходную проблему.
+            LOGGER.log(Level.WARNING, "Не удалось применить стили к окну ошибки", e);
+        }
         alert.showAndWait();
     }
 
-    // 13. Запускает JavaFX-приложение.
+    // 8. Запускает JavaFX-приложение (удобно для IDE; fat-jar использует Launcher).
     public static void main(String[] args) {
         launch(args);
     }
@@ -209,11 +175,6 @@ public class Main extends Application {
 //3. applyFont(root)	Задаёт шрифт интерфейса.
 //4. applyFont(scene)	Задаёт шрифт для сцены.
 //5. setupIcon(stage)	Загружает и кэширует иконку окна.
-//6. isLightTheme()	Читает выбранную тему из настроек.
-//7. setLightTheme(light)	Сохраняет выбранную тему.
-//8. darkStylesheetUrl()	Возвращает URL тёмной темы.
-//9. lightStylesheetUrl()	Возвращает URL светлой темы.
-//10. stylesheetUrl()	Выбирает тему по настройкам.
-//11. loadFontFamily()	Загружает Hack или возвращает Consolas.
-//12. showFatalError(header, details)	Показывает окно с фатальной ошибкой.
-//13. main(args)	Запускает JavaFX-приложение.
+//6. loadFontFamily()	Загружает Hack или возвращает Consolas.
+//7. showFatalError(header, details)	Показывает окно с фатальной ошибкой.
+//8. main(args)	Запускает JavaFX-приложение.
