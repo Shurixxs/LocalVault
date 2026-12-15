@@ -16,10 +16,7 @@ import javafx.stage.Stage;
 import java.sql.SQLException;
 import java.util.Arrays;
 
-/**
- * Модальное окно входа. При первом запуске предлагает создать мастер-пароль,
- * при последующих — разблокировать существующее хранилище.
- */
+// Окно входа: создание мастер-пароля при первом запуске или разблокировка хранилища.
 public class AuthWindow extends Stage {
 
     private static final String[] WEAK_PASSWORDS = {"123456", "qwerty"};
@@ -136,8 +133,7 @@ public class AuthWindow extends Stage {
     private void submit() {
         errorLabel.setText("");
 
-        // Строки из PasswordField неизменяемы; для вывода ключа используем
-        // char[], чтобы потом затереть рабочий буфер.
+        // PasswordField отдаёт String; для вывода ключа берём char[], чтобы затереть буфер.
         char[] password = passwordField.getText().toCharArray();
         char[] confirmation = confirmField.getText().toCharArray();
 
@@ -196,10 +192,7 @@ public class AuthWindow extends Stage {
         }
     }
 
-    /**
-     * Проверяет пароль по небольшому списку самых распространённых значений.
-     * Сравнение регистронезависимое и не создаёт лишнюю String из пароля.
-     */
+    // Сравнивает пароль со списком запрещённых без создания String.
     private static boolean isForbiddenPassword(char[] password) {
         for (String weak : WEAK_PASSWORDS) {
             if (password.length != weak.length()) {
