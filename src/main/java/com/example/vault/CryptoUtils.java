@@ -12,19 +12,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
 
-/**
- * Криптографические примитивы приложения.
- *
- * <ul>
- *   <li>Ключ: PBKDF2-HMAC-SHA256, 256 бит.</li>
- *   <li>Шифрование: AES-256-GCM, случайный IV на каждое значение.</li>
- *   <li>Формат зашифрованного значения: IV (12 байт) || ciphertext || tag (16 байт).</li>
- * </ul>
- *
- * <p>Контекст ({@code context}) передаётся в GCM как AAD. Благодаря этому
- * зашифрованные поля нельзя незаметно поменять местами: заголовок не
- * расшифруется как пароль и наоборот.</p>
- */
+// PBKDF2-HMAC-SHA256 + AES-256-GCM. Формат: IV(12) || ciphertext || tag(16); context в AAD.
 public final class CryptoUtils {
 
     public static final int SALT_LENGTH = 16;
@@ -40,8 +28,7 @@ public final class CryptoUtils {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    // Похожие символы (l, I, O, 0, 1) исключены, чтобы пароль было проще
-    // продиктовать или перенести вручную.
+    // Похожие символы (l, I, O, 0, 1) исключены для ручного ввода.
     private static final String LOWER = "abcdefghijkmnopqrstuvwxyz";
     private static final String UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";
     private static final String DIGITS = "23456789";
@@ -60,10 +47,7 @@ public final class CryptoUtils {
         return bytes;
     }
 
-    /**
-     * Выводит AES-ключ из мастер-пароля. Пароль вызывающая сторона обязана
-     * затереть после использования.
-     */
+    // Выводит AES-ключ; мастер-пароль затирает вызывающая сторона.
     public static SecretKey deriveKey(char[] masterPassword, byte[] salt, int iterations) {
         if (masterPassword == null || masterPassword.length == 0) {
             throw new IllegalArgumentException("Мастер-пароль не может быть пустым");
@@ -144,10 +128,7 @@ public final class CryptoUtils {
         }
     }
 
-    /**
-     * Генерирует пароль заданной длины (12–32). Гарантирует хотя бы по одному
-     * символу каждого класса: строчные, заглавные, цифры, спецсимволы.
-     */
+    // Генерирует пароль и гарантирует по одному символу каждого класса.
     public static String generatePassword(int length) {
         if (length < MIN_GENERATED_LENGTH || length > MAX_GENERATED_LENGTH) {
             throw new IllegalArgumentException(
@@ -164,7 +145,7 @@ public final class CryptoUtils {
             password[i] = pick(ALL);
         }
 
-        // Перемешивание Фишера — Йетса на SecureRandom.
+        // Перемешивание Фишера — Йетса.
         for (int i = length - 1; i > 0; i--) {
             int j = RANDOM.nextInt(i + 1);
             char tmp = password[i];
