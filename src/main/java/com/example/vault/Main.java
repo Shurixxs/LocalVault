@@ -15,10 +15,7 @@ import java.sql.SQLException;
 import java.util.Objects;
 import java.util.prefs.Preferences;
 
-/**
- * Точка входа. Загружает шрифт, открывает базу и показывает окно
- * аутентификации; после успешного входа переключается на главное окно.
- */
+// Точка входа: шрифт, база, окно входа и переход к главному окну.
 public class Main extends Application {
 
     private static final String FONT_RESOURCE = "/fonts/Hack-Regular.ttf";
@@ -65,8 +62,7 @@ public class Main extends Application {
             showFatalError("Непредвиденная ошибка", e.getMessage());
             Platform.exit();
         } catch (LinkageError e) {
-            // Например, в jpackage-runtime не включён модуль java.net.http.
-            // Без этого catch launcher показывает только «Failed to launch JVM».
+            // В jpackage-runtime может не быть java.net.http; иначе launcher покажет только «Failed to launch JVM».
             e.printStackTrace();
             showFatalError("Не удалось загрузить компонент приложения", e.getMessage());
             Platform.exit();
@@ -80,11 +76,7 @@ public class Main extends Application {
         }
     }
 
-    /**
-     * Подставляет загруженное семейство шрифта. Если Hack не найден в
-     * ресурсах, интерфейс останется моноширинным (Consolas), а не «поплывёт»
-     * на системном шрифте по умолчанию.
-     */
+    // Подставляет Hack; при отсутствии ресурса остаётся Consolas.
     public static void applyFont(Parent root) {
         root.setStyle("-fx-font-family: \"" + uiFontFamily + "\";");
     }
@@ -93,11 +85,7 @@ public class Main extends Application {
         applyFont(scene.getRoot());
     }
 
-    /**
-     * Ставит иконку приложения на переданное окно. Метод вызывается из
-     * конструкторов всех Stage, чтобы иконка была одинаковой у окна входа,
-     * главного окна и будущих диалогов, созданных как самостоятельные Stage.
-     */
+    // Ставит иконку приложения на окно.
     public static void setupIcon(Stage stage) {
         if (stage == null) {
             return;
@@ -132,12 +120,10 @@ public class Main extends Application {
         }
     }
 
-    /** Текущая тема: сохранённый выбор пользователя. */
     public static boolean isLightTheme() {
         return PREFERENCES.getBoolean(THEME_PREFERENCE, false);
     }
 
-    /** Сохраняет выбор темы в настройках пользователя. */
     public static void setLightTheme(boolean light) {
         PREFERENCES.putBoolean(THEME_PREFERENCE, light);
         try {
@@ -160,7 +146,6 @@ public class Main extends Application {
                 "Не найден ресурс " + LIGHT_STYLESHEET).toExternalForm();
     }
 
-    /** Стили для диалогов и окон с учётом сохранённой темы. */
     public static String stylesheetUrl() {
         return isLightTheme() ? lightStylesheetUrl() : darkStylesheetUrl();
     }
