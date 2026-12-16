@@ -1,0 +1,174 @@
+classDiagram
+    direction LR
+
+    class MainProcess {
+        <<module>>
+        -BrowserWindow mainWindow
+        -VaultDatabase database
+        -Settings settings
+        -SecurityLogger securityLogger
+        -number failedAttempts
+        -number lockoutUntil
+        -number lastActivity
+        +start()
+        +createWindow()
+        +registerIpc()
+        +setAuthWindowMode(initialized)
+        +setMainWindowMode()
+        +lockVault(reason)
+        +startIdleMonitor()
+        +registerFailedAttempt()
+    }
+
+    class VaultDatabase {
+        <<class>>
+        -string dbPath
+        -Database db
+        -Buffer key
+        -boolean walDetected
+        +open(dbPath, options) VaultDatabase
+        +isInitialized() boolean
+        +isUnlocked() boolean
+        +createVault(password)
+        +unlock(password) boolean
+        +migrateRecordUuids() boolean
+        +loadEntriesWithReport() LoadResult
+        +insertEntry(entry) number
+        +updateEntry(id, entry) boolean
+        +deleteEntry(id) boolean
+        +deleteEntries(ids) number
+        +changeMasterPassword(current, next)
+        +lock()
+        +close()
+        -persist()
+        -transaction(work)
+        -decryptField(payload, key, uuid, currentAad, legacyAad)
+    }
+
+    class Crypto {
+        <<module>>
+        +SALT_LENGTH = 16
+        +ITERATIONS = 600000
+        +KEY_BITS = 256
+        +GCM_IV_LENGTH = 12
+        +GCM_TAG_LENGTH = 16
+        +deriveKey(password, salt, iterations) Promise~Buffer~
+        +encrypt(plainText, key, context) Buffer
+        +decrypt(payload, key, context) string
+        +generatePassword(length) string
+        +constantTimeEquals(first, second) boolean
+        +randomBytes(length) Buffer
+        +wipe(buffer)
+    }
+
+    class PasswordPolicy {
+        <<module>>
+        +MIN_LENGTH = 12
+        +MAX_LENGTH = 128
+        +validate(password) string
+        +isAcceptable(password) boolean
+    }
+
+    class HibpClient {
+        <<module>>
+        +sha1Hex(value) string
+        +countLeaksInBody(body, suffix) number
+        +countLeaks(password) Promise~number~
+    }
+
+    class ClipboardService {
+        <<module>>
+        -Timeout clearTimer
+        -string lastCopied
+        +copy(text, delayMs)
+        +clearNow()
+        -clearIfMatches()
+    }
+
+    class Settings {
+        <<class>>
+        -string filePath
+        -object data
+        +isLightTheme() boolean
+        +setLightTheme(light)
+        +toJSON() object
+        -load()
+        -save()
+    }
+
+    class SecurityLogger {
+        <<class>>
+        -string logFile
+        +success(details)
+        +failure(details)
+        -write(status, details)
+        -rotateIfNeeded()
+        -archive(index) string
+    }
+
+    class FilePermissions {
+        <<module>>
+        +restrictDirectory(path)
+        +restrictFile(path)
+        -restrictWindowsAcl(path, directory)
+        -currentUserSid() string
+    }
+
+    class PreloadBridge {
+        <<module>>
+        +api
+    }
+
+    class RendererApp {
+        <<module>>
+        -object state
+        -object refs
+        +init()
+        +handleAuthSubmit(event)
+        +enterMain()
+        +handleLocked()
+        +applyFilter()
+        +renderList()
+        +showEntry(entry)
+        +saveEntry(options)
+        +deleteEntry()
+        +changeMasterPassword()
+        +checkPasswordLeak()
+        +toggleTheme()
+        +requestLock()
+    }
+
+    class VaultFile {
+        <<artifact>>
+        +meta
+        +entries
+    }
+
+    class SecurityLogFile {
+        <<artifact>>
+        +security.log
+        +security.log.1..3
+    }
+
+    class SettingsFile {
+        <<artifact>>
+        +settings.json
+    }
+
+    MainProcess --> VaultDatabase : CRUD, lock
+    MainProcess --> SecurityLogger : аудит
+    MainProcess --> Settings : тема
+    MainProcess --> HibpClient : проверка утечек
+    MainProcess --> ClipboardService : копирование
+    MainProcess --> PasswordPolicy : проверка пароля
+    MainProcess --> PreloadBridge : ipcMain
+    VaultDatabase --> Crypto : PBKDF2, AES-GCM
+    VaultDatabase --> PasswordPolicy : create/change
+    VaultDatabase --> FilePermissions : права на файлы
+    SecurityLogger --> FilePermissions : права на журнал
+    VaultDatabase --> VaultFile : чтение/запись
+    SecurityLogger --> SecurityLogFile : запись
+    Settings --> SettingsFile : чтение/запись
+    RendererApp --> PreloadBridge : window.vault
+    PreloadBridge ..> MainProcess : IPC invoke/send
+    MainProcess ..> RendererApp : события блокировки и закрытия

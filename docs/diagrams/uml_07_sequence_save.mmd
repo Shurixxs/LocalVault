@@ -1,0 +1,28 @@
+sequenceDiagram
+    actor U as Пользователь
+    participant R as Renderer
+    participant M as Main
+    participant D as VaultDatabase
+    participant C as Crypto
+    participant F as vault.db
+
+    U->>R: Заполнение полей, «Сохранить» / Ctrl+S
+    R->>R: Проверка title и password
+    alt Пустое название или пароль
+        R-->>U: Статус ошибки, фокус на поле
+    else Поля корректны
+        R->>M: invoke('vault:update', id, entry) или insert
+        M->>M: requireUnlocked(), проверка id
+        M->>D: updateEntry(id, entry) / insertEntry(entry)
+        D->>D: normalizeCategory, UUID (если нужен)
+        D->>C: encrypt(title/login/password/category, key, AAD + ":" + uuid)
+        C-->>D: BLOB-ы IV||ciphertext||tag
+        D->>D: INSERT/UPDATE в sql.js, transaction
+        D->>F: persist(): vault.db.tmp → vault.db
+        D-->>M: id / updated
+        M-->>R: { ok: true, id / updated }
+        R->>M: invoke('vault:entries')
+        M->>D: loadEntriesWithReport()
+        D-->>R: обновлённый список
+        R-->>U: «Запись добавлена/обновлена», выбор сохранённой
+    end

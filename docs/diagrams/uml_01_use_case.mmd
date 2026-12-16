@@ -1,0 +1,60 @@
+flowchart LR
+    U(("Пользователь"))
+
+    subgraph LocalVault["LocalVault"]
+        UC01(["Создать хранилище"])
+        UC02(["Открыть хранилище"])
+        UC03(["Просмотреть записи"])
+        UC04(["Найти или отфильтровать записи"])
+        UC05(["Создать запись"])
+        UC06(["Редактировать запись"])
+        UC07(["Удалить запись"])
+        UC08(["Сгенерировать пароль"])
+        UC09(["Скопировать пароль"])
+        UC10(["Проверить пароль в HIBP"])
+        UC11(["Сменить мастер-пароль"])
+        UC12(["Заблокировать хранилище"])
+        UC13(["Переключить тему"])
+        UC14(["Удалить повреждённые записи"])
+
+        UC_AUTH["Проверить мастер-пароль"]
+        UC_POLICY["Проверить политику пароля"]
+        UC_ENC["Расшифровать записи"]
+        UC_SAVE["Сохранить vault.db"]
+        UC_CLIP["Очистить буфер через 30 с"]
+        UC_LOG["Записать событие в security.log"]
+        UC_LOCK["Автоблокировка через 5 мин"]
+    end
+
+    U --> UC01
+    U --> UC02
+    U --> UC03
+    U --> UC04
+    U --> UC05
+    U --> UC06
+    U --> UC07
+    U --> UC08
+    U --> UC09
+    U --> UC10
+    U --> UC11
+    U --> UC12
+    U --> UC13
+    U --> UC14
+
+    UC01 -.->|include| UC_POLICY
+    UC01 -.->|include| UC_SAVE
+    UC01 -.->|include| UC_LOG
+    UC02 -.->|include| UC_AUTH
+    UC02 -.->|include| UC_ENC
+    UC02 -.->|include| UC_LOG
+    UC05 -.->|include| UC_SAVE
+    UC06 -.->|include| UC_SAVE
+    UC07 -.->|include| UC_SAVE
+    UC09 -.->|include| UC_CLIP
+    UC11 -.->|include| UC_POLICY
+    UC11 -.->|include| UC_AUTH
+    UC11 -.->|include| UC_SAVE
+    UC11 -.->|include| UC_LOG
+    UC12 -.->|include| UC_LOG
+    UC13 -.->|include| UC_SAVE
+    UC_LOCK -.->|include| UC12

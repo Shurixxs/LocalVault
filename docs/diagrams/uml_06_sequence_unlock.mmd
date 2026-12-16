@@ -1,0 +1,40 @@
+sequenceDiagram
+    actor U as Пользователь
+    participant R as Renderer
+    participant M as Main
+    participant D as VaultDatabase
+    participant C as Crypto
+    participant F as vault.db
+
+    U->>R: Ввод мастер-пароля
+    R->>M: invoke('vault:unlock', password)
+    M->>M: проверка lockoutUntil
+    M->>D: unlock(password)
+    D->>F: readMeta(salt, iterations, verifier)
+    D->>D: parseIterations (100000..5000000)
+    D->>C: deriveKey(password, salt, iterations)
+    C-->>D: candidate
+    D->>C: decrypt(verifier, candidate, AAD_VERIFIER)
+    alt Тег GCM не сошёлся
+        C-->>D: CryptoError
+        D->>C: wipe(candidate)
+        D-->>M: false
+        M->>M: registerFailedAttempt() → retryAfter
+        M->>F: security.log: "Неверный мастер-пароль"
+        M-->>R: { ok: false, error, retryAfter }
+        R-->>U: Сообщение и обратный отсчёт
+    else Пароль верный
+        D->>D: setKey(candidate)
+        D->>D: migrateRecordUuids() при необходимости
+        D->>F: persist() если была миграция
+        D-->>M: true
+        M->>F: security.log: "Успешный вход в хранилище"
+        M->>M: setMainWindowMode()
+        M-->>R: { ok: true }
+        R->>M: invoke('vault:entries')
+        M->>D: loadEntriesWithReport()
+        D->>D: decryptField для каждой строки
+        D-->>M: { entries, corrupted }
+        M-->>R: { ok: true, entries, corrupted }
+        R-->>U: Список записей или «Повреждённые: N»
+    end

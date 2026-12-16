@@ -1,0 +1,19 @@
+flowchart TD
+    Start(["Вход"]) --> Wait{"Идёт задержка\nпосле ошибки?"}
+    Wait -->|"да"| WaitMsg["Вернуть retryAfter"] --> End(["Конец"])
+    Wait -->|"нет"| Empty{"Пароль\nне пустой?"}
+    Empty -->|"нет"| EmptyMsg["«Введите мастер-пароль.»"] --> End
+    Empty -->|"да"| Meta["Прочитать salt, iterations, verifier"]
+    Meta --> MetaOk{"Метаданные\nкорректны?"}
+    MetaOk -->|"нет"| MetaErr["Ошибка повреждения БД"] --> End
+    MetaOk -->|"да"| Derive["PBKDF2(password, salt, iterations)"]
+    Derive --> Decrypt["Расшифровать verifier\n(AAD localvault.verifier.v1)"]
+    Decrypt --> Verify{"Совпадает с\nэталоном?"}
+    Verify -->|"нет"| Fail["Затереть candidate;\nfailedAttempts++;\nзадержка 1..30 с;\nsecurity.log: FAILED"]
+    Fail --> FailMsg["Вернуть ошибку и retryAfter"] --> End
+    Verify -->|"да"| SetKey["Сохранить ключ в памяти"]
+    SetKey --> Legacy{"Есть строки без\nrecord_uuid?"}
+    Legacy -->|"да"| Migrate["Расшифровать с AAD v1,\nприсвоить UUID,\nперешифровать с AAD v2,\npersist()"]
+    Legacy -->|"нет"| Success["security.log: SUCCESS"]
+    Migrate --> Success
+    Success --> OpenMain["Открыть главное окно,\nзагрузить записи"] --> End

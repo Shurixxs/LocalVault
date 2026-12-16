@@ -1,0 +1,22 @@
+stateDiagram-v2
+    [*] --> NotCreated : первый запуск, meta нет
+    NotCreated --> Unlocked : createVault — успех
+    NotCreated --> NotCreated : createVault — ошибка политики/IO
+
+    [*] --> Locked : хранилище уже создано
+
+    Locked --> Unlocked : unlock — верный пароль
+    Locked --> Locked : unlock — неверный пароль (failedAttempts++)
+    Locked --> Lockout : неверный пароль
+    Lockout --> Locked : истекла задержка 1..30 с
+    Lockout --> Lockout : попытка раньше времени отклонена
+
+    Unlocked --> Unlocked : CRUD / поиск / HIBP / смена темы
+    Unlocked --> Unlocked : changeMasterPassword — успех
+    Unlocked --> Unlocked : changeMasterPassword — ошибка (rollback)
+    Unlocked --> Locked : vault:lock (кнопка / Ctrl+L)
+    Unlocked --> Locked : бездействие 5 минут
+    Unlocked --> Closed : закрытие окна
+
+    Locked --> Closed : закрытие окна входа
+    Closed --> [*]

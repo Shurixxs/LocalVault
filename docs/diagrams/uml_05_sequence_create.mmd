@@ -1,0 +1,37 @@
+sequenceDiagram
+    actor U as Пользователь
+    participant R as Renderer (app.js)
+    participant P as Preload (window.vault)
+    participant M as Main (main.js)
+    participant Pol as PasswordPolicy
+    participant C as Crypto
+    participant D as VaultDatabase
+    participant F as Файлы
+
+    U->>R: Ввод мастер-пароля и подтверждения
+    R->>R: validate(password) — клиентская проверка
+    R->>P: create(password)
+    P->>M: invoke('vault:create', password)
+    M->>Pol: validate(password)
+    alt Политика нарушена
+        Pol-->>M: текст ошибки
+        M-->>R: { ok: false, error }
+        R-->>U: Сообщение об ошибке
+    else Пароль допустим
+        M->>C: deriveKey(password, salt, 600000)
+        C-->>M: key (32 байта)
+        M->>C: encrypt(VERIFIER_PLAIN, key, AAD_VERIFIER)
+        C-->>M: verifier
+        M->>D: createVault(password)
+        D->>C: randomBytes(16), deriveKey, encrypt verifier
+        D->>D: transaction: writeMeta(salt, iterations, verifier, schema_version=2)
+        D->>F: persist(): vault.db.tmp → vault.db
+        D->>D: setKey(key)
+        D-->>M: готово
+        M->>F: security.log: "Создано новое локальное хранилище"
+        M->>M: setMainWindowMode() 1040×640
+        M-->>P: { ok: true }
+        P-->>R: { ok: true }
+        R->>R: enterMain(), loadEntries()
+        R-->>U: Главное окно, список записей
+    end

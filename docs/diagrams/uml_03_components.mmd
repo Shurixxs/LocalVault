@@ -1,0 +1,49 @@
+flowchart TB
+    subgraph Desktop["Рабочая станция Windows 10/11"]
+        subgraph Electron["Процесс LocalVault (Electron)"]
+            subgraph Renderer["Renderer — Chromium, sandbox: true"]
+                UI["index.html + styles.css"]
+                AppJS["app.js — состояние UI"]
+                PolicyShared["shared/password-policy.js"]
+                WebCrypto["Web Crypto — генератор паролей"]
+            end
+
+            Preload["preload.js — contextBridge"]
+            subgraph Main["Main-процесс — Node.js"]
+                MainJS["main.js — окна, IPC, автоблокировка"]
+                Crypto["crypto.js"]
+                DB["database.js — VaultDatabase"]
+                HIBP["hibp.js"]
+                Clip["clipboard.js"]
+                Log["security-log.js"]
+                Settings["settings.js"]
+                Perm["file-permissions.js"]
+            end
+        end
+
+        subgraph Files["Каталог ~/.localvault"]
+            VaultDB[("vault.db — SQLite/sql.js")]
+            SecLog[("security.log")]
+            SetJSON[("settings.json")]
+        end
+    end
+
+    HIBPServer["api.pwnedpasswords.com"]
+
+    UI --> AppJS
+    AppJS --> PolicyShared
+    AppJS --> WebCrypto
+    AppJS -->|"window.vault"| Preload
+    Preload -->|"IPC invoke / send"| MainJS
+    MainJS --> DB
+    MainJS --> HIBP
+    MainJS --> Clip
+    MainJS --> Log
+    MainJS --> Settings
+    MainJS --> PolicyShared
+    DB --> Crypto
+    DB --> Perm
+    DB --> VaultDB
+    Log --> SecLog
+    Settings --> SetJSON
+    HIBP -->|"HTTPS, 5 символов SHA-1"| HIBPServer

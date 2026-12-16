@@ -1,0 +1,27 @@
+flowchart TD
+    Start(["Запуск LocalVault"]) --> Single{"Другой экземпляр\nуже запущен?"}
+    Single -->|"да"| Focus["Активировать существующее окно"] --> End1(["Выход"])
+    Single -->|"нет"| Open["Открыть vault.db (sql.js)\nсоздать схему при необходимости"]
+    Open --> Init{"Хранилище\nсоздано?"}
+    Init -->|"нет"| AuthCreate["Окно «Создание хранилища»"]
+    Init -->|"да"| AuthUnlock["Окно «Вход в хранилище»"]
+
+    AuthCreate --> CreateProc["Создание: политика,\nPBKDF2, verifier, meta"]
+    AuthUnlock --> UnlockProc["Проверка пароля,\nмиграция записей"]
+
+    CreateProc -->|"успех"| Main["Главное окно 1040×640"]
+    UnlockProc -->|"успех"| Main
+    CreateProc -->|"ошибка"| AuthCreate
+    UnlockProc -->|"неверный пароль / отмена"| CloseAuth["Закрытие приложения"]
+
+    Main --> Loop["Ожидание действий пользователя"]
+    Loop --> Event{"Событие"}
+    Event -->|"CRUD / поиск / HIBP / тема"| Handle["Обработка и обновление UI"] --> Loop
+    Event -->|"блокировка / 5 мин бездействия"| Lock["Затереть ключ,\nочистить буфер,\nпоказать вход"]
+    Lock --> AuthUnlock
+    Event -->|"закрытие окна"| Dirty{"Есть несохранённые\nизменения?"}
+    Dirty -->|"да"| Dialog["Диалог: Сохранить /\nНе сохранять / Отмена"]
+    Dialog -->|"Отмена"| Loop
+    Dialog -->|"Сохранить"| SaveClose["Сохранить запись"] --> Quit["Очистить буфер,\nзакрыть БД"] --> End2(["Выход"])
+    Dialog -->|"Не сохранять"| Quit
+    Dirty -->|"нет"| Quit

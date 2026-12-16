@@ -1,0 +1,15 @@
+flowchart TD
+    Loop["Main-процесс работает"] --> Touch{"Пришло\nactivity:touch?"}
+    Touch -->|"да"| Update["lastActivity = now"] --> Loop
+    Touch -->|"нет"| Tick{"Прошло 15 с\nтаймера?"}
+    Tick -->|"нет"| Loop
+    Tick -->|"да"| Unlocked{"Хранилище\nразблокировано?"}
+    Unlocked -->|"нет"| Loop
+    Unlocked -->|"да"| Idle{"now - lastActivity\n>= 5 минут?"}
+    Idle -->|"нет"| Loop
+    Idle -->|"да"| Lock["database.lock():\nзатереть ключ"]
+    Lock --> Clear["clipboard.clearNow()"]
+    Clear --> Auth["Окно входа 460×540"]
+    Auth --> Event["Отправить vault:locked"]
+    Event --> Renderer["Renderer очищает список,\nполя и state"]
+    Renderer --> Loop

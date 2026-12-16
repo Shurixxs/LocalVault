@@ -1,0 +1,29 @@
+sequenceDiagram
+    actor U as Пользователь
+    participant R as Renderer
+    participant M as Main
+    participant H as HibpClient
+    participant API as api.pwnedpasswords.com
+    participant C as ClipboardService
+    participant D as VaultDatabase
+
+    Note over U,API: Проверка пароля в HIBP
+    U->>R: Нажать «Проверить пароль»
+    R->>M: invoke('vault:hibp', password)
+    M->>H: countLeaks(password)
+    H->>H: SHA-1 → prefix(5), suffix(35)
+    H->>API: GET /range/<prefix>, Add-Padding: true
+    API-->>H: список суффиксов и счётчиков
+    H->>H: countLeaksInBody(body, suffix)
+    H-->>M: count
+    M-->>R: { ok: true, count }
+    R-->>U: «Найден в утечках: N раз» / «не найден»
+
+    Note over U,D: Автоблокировка (бездействие 5 минут)
+    R->>M: activity:touch (не чаще 1 раза в 5 с)
+    M->>M: раз в 15 с проверить lastActivity
+    M->>D: lock() — wipe(key)
+    M->>C: clearNow()
+    M->>M: setAuthWindowMode()
+    M-->>R: событие vault:locked
+    R->>R: очистить state, список и поля, показать окно входа

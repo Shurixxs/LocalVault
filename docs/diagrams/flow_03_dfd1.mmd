@@ -1,0 +1,25 @@
+flowchart LR
+    U["Пользователь"]
+    UI["UI / Renderer"]
+    IPC["Main / IPC"]
+    SEC["Криптослой"]
+    DB["VaultDatabase"]
+    LOG["SecurityLogger"]
+    SET["Settings"]
+    CLIP["Clipboard"]
+    HIBP["HIBP"]
+    FS[("~/.localvault")]
+
+    U -->|"ввод"| UI
+    UI -->|"invoke-запросы"| IPC
+    IPC -->|"результаты, события"| UI
+    IPC -->|"пароль, данные"| SEC
+    SEC -->|"ключ, шифротекст"| DB
+    DB -->|"SQL, файл"| FS
+    IPC -->|"события"| LOG
+    LOG -->|"строки"| FS
+    IPC -->|"тема"| SET
+    SET -->|"JSON"| FS
+    IPC -->|"пароль"| CLIP
+    IPC -->|"пароль"| HIBP
+    HIBP -->|"HTTPS"| FS2["Внешний API"]

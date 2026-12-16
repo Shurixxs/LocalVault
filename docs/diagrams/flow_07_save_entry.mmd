@@ -1,0 +1,17 @@
+flowchart TD
+    Start(["Нажатие «Сохранить» / Ctrl+S"]) --> Busy{"Операция уже\nвыполняется?"}
+    Busy -->|"да"| End(["Выход"])
+    Busy -->|"нет"| Fields["Прочитать title, login,\npassword, category"]
+    Fields --> Title{"title\nне пустое?"}
+    Title -->|"нет"| ErrTitle["«Укажите название записи.»"] --> End
+    Title -->|"да"| Pwd{"password\nне пустое?"}
+    Pwd -->|"нет"| ErrPwd["«Пароль не может быть пустым.»"] --> End
+    Pwd -->|"да"| Type{"Редактирование\n(id задан)?"}
+    Type -->|"да"| Update["VaultDatabase.updateEntry:\nнайти/создать UUID,\nзашифровать поля AAD v2,\nUPDATE entries, updated_at"]
+    Type -->|"нет"| Insert["VaultDatabase.insertEntry:\nновый UUID, зашифровать,\nINSERT entries, created_at/updated_at"]
+    Update --> Ok{"Запись\nнайдена?"}
+    Ok -->|"нет"| NotFound["«Запись не найдена»,\nперезагрузить список"] --> End
+    Ok -->|"да"| Persist["persist(): атомарная запись файла"]
+    Insert --> Persist
+    Persist --> Reload["loadEntriesWithReport(),\nвыбрать сохранённую запись"]
+    Reload --> Info["Статус: «Запись добавлена/обновлена.»"] --> End

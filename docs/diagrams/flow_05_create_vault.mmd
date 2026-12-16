@@ -1,0 +1,14 @@
+flowchart TD
+    Start(["Создать хранилище"]) --> CheckInit{"meta.salt уже есть?"}
+    CheckInit -->|"да"| Err1["Ошибка: хранилище уже создано"] --> End(["Конец"])
+    CheckInit -->|"нет"| Validate["PasswordPolicy.validate(password)"]
+    Validate --> Policy{"Политика\nпройдена?"}
+    Policy -->|"нет"| Err2["Вернуть текст ошибки"] --> End
+    Policy -->|"да"| Salt["Сгенерировать соль 16 байт"]
+    Salt --> Key["PBKDF2-HMAC-SHA256:\n600 000 итераций, 256 бит"]
+    Key --> Verifier["AES-GCM(LOCALVAULT-VERIFIER-V1,\nключ, AAD localvault.verifier.v1)"]
+    Verifier --> Tx["Транзакция: записать в meta\nsalt, iterations, verifier,\nschema_version = 2"]
+    Tx --> Persist["persist(): vault.db.tmp → vault.db,\nограничить права файла"]
+    Persist --> SetKey["Сохранить ключ в памяти"]
+    SetKey --> Log["security.log: создано хранилище"]
+    Log --> Main["Открыть главное окно"] --> End

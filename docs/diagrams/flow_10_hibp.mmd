@@ -1,0 +1,14 @@
+flowchart TD
+    Start(["Кнопка «Проверить пароль»"]) --> Empty{"Пароль\nне пустой?"}
+    Empty -->|"нет"| Msg1["«Сначала введите или\nсгенерируйте пароль.»"] --> End(["Конец"])
+    Empty -->|"да"| Busy{"Запрос уже\nвыполняется?"}
+    Busy -->|"да"| End
+    Busy -->|"нет"| Hash["SHA-1(password) → hex\nверхний регистр"]
+    Hash --> Split["prefix = первые 5,\nsuffix = остальные 35"]
+    Split --> Http["GET https://api.pwnedpasswords.com/range/prefix\nAdd-Padding: true, User-Agent, timeout 15 с"]
+    Http --> Status{"HTTP 200?"}
+    Status -->|"нет"| Err["«Не удалось проверить пароль: HTTP N»"] --> End
+    Status -->|"да"| Parse["Разобрать строки «суффикс:число»,\nсравнить суффикс без учёта регистра"]
+    Parse --> Sum{"count > 0?"}
+    Sum -->|"да"| Warn["«Пароль найден в утечках HIBP:\nN раз. Смените его.»"] --> End
+    Sum -->|"нет"| Safe["«Пароль не найден\nв известных утечках HIBP.»"] --> End

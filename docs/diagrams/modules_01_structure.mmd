@@ -1,0 +1,19 @@
+flowchart LR
+    M11["M11 Renderer"] --> M10["M10 Preload"]
+    M10 --> M1["M1 main.js"]
+    M1 --> M2["M2 crypto"]
+    M1 --> M3["M3 database"]
+    M1 --> M4["M4 password-policy"]
+    M1 --> M5["M5 hibp"]
+    M1 --> M6["M6 clipboard"]
+    M1 --> M7["M7 settings"]
+    M1 --> M8["M8 security-log"]
+    M3 --> M2
+    M3 --> M4
+    M3 --> M9["M9 file-permissions"]
+    M8 --> M9
+    M7 --> F1[("settings.json")]
+    M8 --> F2[("security.log")]
+    M3 --> F3[("vault.db")]
+    M5 --> EXT["HIBP API"]
+    M6 --> CB[("Буфер ОС")]
